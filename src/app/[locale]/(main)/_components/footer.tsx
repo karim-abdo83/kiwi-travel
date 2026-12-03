@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Link, usePathname } from "@/i18n/routing";
+import { privateToursEnabled, privateTourLabels } from "@/lib/private-tours";
 import {
   COUNTRY_QUICK_LINKS,
   countryForPath,
@@ -175,6 +176,9 @@ export default function Footer() {
                   {t("quickLinks.trips")}
                 </Link>
               </li>
+              {privateToursEnabled && (
+                <li><Link href="/blog" className="hover:underline">{privateTourLabels(locale).blog}</Link></li>
+              )}
               {countryLinks.length > 0 ? (
                 countryLinks.map((link) => (
                   <li key={link.href}>

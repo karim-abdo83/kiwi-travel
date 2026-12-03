@@ -17,6 +17,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Link } from "@/i18n/routing";
+import { privateToursEnabled, privateTourLabels } from "@/lib/private-tours";
 import { getCountrySlug } from "@/lib/country-slug";
 import { localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
@@ -90,9 +91,9 @@ export const DrawerButton = () => {
             };
 
   const { data: countries, isLoading: isCountriesLoading } =
-    api.country.list.useQuery(undefined, { enabled: open });
+    api.country.list.useQuery(undefined, { enabled: open && !privateToursEnabled });
   const { data: destinations, isLoading: isDestinationsLoading } =
-    api.destination.list.useQuery({}, { enabled: open });
+    api.destination.list.useQuery({}, { enabled: open && !privateToursEnabled });
 
   const isAdmin = !!user?.publicMetadata?.isAdmin;
   const closeDrawer = () => setOpen(false);
@@ -141,6 +142,12 @@ export const DrawerButton = () => {
         </DrawerHeader>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3">
+          {privateToursEnabled ? (
+            <nav className="grid gap-3 border-b py-3">
+              <Link href="/destinations" onClick={closeDrawer}>{privateTourLabels(locale).excursions}</Link>
+              <Link href="/private-tours" onClick={closeDrawer}>{privateTourLabels(locale).privateTours}</Link>
+            </nav>
+          ) : <>
           <Accordion type="multiple" className="w-full">
             <AccordionItem value="country">
               <AccordionTrigger className="py-3 text-base font-semibold hover:no-underline">
@@ -216,6 +223,7 @@ export const DrawerButton = () => {
             </Link>
           </nav>
 
+          </>}
           <div className="grid gap-2 border-b py-3">
             {isAdmin && (
               <Link onClick={closeDrawer} href="/dashboard">

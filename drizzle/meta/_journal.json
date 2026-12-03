@@ -379,6 +379,13 @@
       "when": 1795651200000,
       "tag": "0053_add_german_language",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796256000000,
+      "tag": "0054_private_vip_tours",
+      "breakpoints": true
     }
   ]
 }

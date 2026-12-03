@@ -4,6 +4,7 @@ import { SearchProvider } from "./_components/search-provider";
 import { TripResults } from "./_components/trip-results";
 import { Metadata } from "next";
 import { buildAlternates } from "@/lib/seo/alternates";
+import { privateToursEnabled } from "@/lib/private-tours";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -61,8 +62,8 @@ export default async function Page({
   return (
     <main className="container mx-auto mt-14 flex grid-cols-3 flex-col-reverse gap-4 px-4 py-8 lg:grid lg:px-0">
       <SearchProvider
-        key={initialCountryIds[0] ?? "all"}
-        initialSearchValue={{ countries: initialCountryIds }}
+        key={JSON.stringify([initialCountryIds, initialSearchValue])}
+        initialSearchValue={{ countries: initialCountryIds, search: privateToursEnabled ? initialSearchValue : undefined }}
       >
         <TripResults />
         <Search

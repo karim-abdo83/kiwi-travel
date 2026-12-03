@@ -208,8 +208,13 @@ export function TripForm({ initialData, id }: TripFormProps) {
         "Saturday",
       ],
       duration: initialData?.duration || "",
-      isAvailable: initialData?.isAvailable || true,
+      isAvailable: initialData?.isAvailable ?? true,
       isFeatured: initialData?.isFeatured || false,
+      serviceFormat: initialData?.serviceFormat ?? null,
+      isVip: initialData?.isVip ?? false,
+      featuredOnHomepage: initialData?.featuredOnHomepage ?? false,
+      manualQuote: initialData?.manualQuote ?? false,
+      partyPricesInCents: initialData?.partyPricesInCents ?? [],
       badge: initialData?.badge ?? null,
       isConfirmationRequired: initialData?.isConfirmationRequired || false,
       tripTypes: initialData?.tripTypes || [],
@@ -1059,6 +1064,77 @@ export function TripForm({ initialData, id }: TripFormProps) {
                   />
                 </FormControl>
                 <FormLabel>Featured</FormLabel>
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="serviceFormat"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Tour format</FormLabel>
+                <Select
+                  value={field.value ?? "unclassified"}
+                  onValueChange={(value) =>
+                    field.onChange(value === "unclassified" ? null : value)
+                  }
+                >
+                  <FormControl>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="unclassified">Unclassified</SelectItem>
+                    <SelectItem value="group">Group</SelectItem>
+                    <SelectItem value="private">Private</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          {([
+            ["isVip", "VIP"],
+            ["featuredOnHomepage", "Featured on homepage"],
+            ["manualQuote", "Request a quote"],
+          ] as const).map(([name, label]) => (
+            <FormField
+              key={name}
+              control={form.control}
+              name={name}
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2">
+                  <FormControl>
+                    <Switch
+                      checked={field.value ?? false}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormLabel>{label}</FormLabel>
+                </FormItem>
+              )}
+            />
+          ))}
+
+          <FormField
+            control={form.control}
+            name="partyPricesInCents"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Party pricing in USD cents, per person</FormLabel>
+                <FormControl>
+                  <Input
+                    defaultValue={field.value?.join(", ")}
+                    placeholder="7500, 4000, 3000, 2500"
+                    onChange={(event) => {
+                      const value = event.target.value.trim();
+                      field.onChange(value ? value.split(",").map(Number) : []);
+                    }}
+                    onBlur={field.onBlur}
+                  />
+                </FormControl>
+                <FormDescription>Enter one price for each party size, starting at one. Leave blank for standard prices.</FormDescription>
+                <FormMessage />
               </FormItem>
             )}
           />

@@ -68,6 +68,11 @@ export const tripFormSchema = z.object({
   sizeOfTrip: z.string().min(1, "Size of trip is required"),
   isAvailable: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
+  serviceFormat: z.enum(["group", "private"]).nullable().optional(),
+  isVip: z.boolean().optional(),
+  featuredOnHomepage: z.boolean().optional(),
+  partyPricesInCents: z.array(z.number().int().positive().max(1_000_000)).max(10).optional(),
+  manualQuote: z.boolean().optional(),
   badge: z.enum(tripBadges).nullable().default(null),
   isConfirmationRequired: z.boolean().default(false),
   destinationId: z
@@ -103,6 +108,7 @@ export const tripFormSchema = z.object({
 
 export const tripSearchFormSchema = z.object({
   search: z.string().optional(),
+  format: z.enum(["all", "group", "private-vip"]).optional(),
   date: z.date().min(new Date()).optional(),
   price: z
     .object({

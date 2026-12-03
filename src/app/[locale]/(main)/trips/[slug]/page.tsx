@@ -535,6 +535,9 @@ export default async function TripDetailsPage({
                 availableDays={trip.availableDays}
                 tripId={trip.id}
                 adultPrice={adultPrice}
+                partyPrices={trip.partyPricesInCents}
+                manualQuote={trip.manualQuote}
+                confirmation={trip.isConfirmationRequired}
                 originalPrice={originalPrice}
                 childPrice={!!trip.childAge.trim() ? childPrice : null}
                 childAge={trip.childAge}
@@ -614,6 +617,9 @@ export default async function TripDetailsPage({
               availableDays={trip.availableDays}
               tripId={trip.id}
               adultPrice={adultPrice}
+              partyPrices={trip.partyPricesInCents}
+              manualQuote={trip.manualQuote}
+              confirmation={trip.isConfirmationRequired}
               originalPrice={originalPrice}
               childPrice={!!trip.childAge.trim() ? childPrice : null}
               childAge={trip.childAge}

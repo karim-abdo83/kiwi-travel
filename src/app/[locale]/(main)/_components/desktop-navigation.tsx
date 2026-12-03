@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Link } from "@/i18n/routing";
+import { privateToursEnabled, privateTourLabels } from "@/lib/private-tours";
 import { getCountrySlug } from "@/lib/country-slug";
 import { localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
@@ -30,8 +31,18 @@ export const DesktopNavigation = () => {
           ? "Länder"
           : "Countries";
 
-  const { data: countries } = api.country.list.useQuery();
-  const { data: destinations } = api.destination.list.useQuery({});
+  const { data: countries } = api.country.list.useQuery(undefined, { enabled: !privateToursEnabled });
+  const { data: destinations } = api.destination.list.useQuery({}, { enabled: !privateToursEnabled });
+
+  if (privateToursEnabled) {
+    const labels = privateTourLabels(locale);
+    return (
+      <nav className="hidden items-center gap-2 md:flex">
+        <Button asChild><Link href="/destinations">{labels.excursions}</Link></Button>
+        <Button asChild><Link href="/private-tours">{labels.privateTours}</Link></Button>
+      </nav>
+    );
+  }
 
   return (
     <div className="hidden items-center gap-2 md:flex">

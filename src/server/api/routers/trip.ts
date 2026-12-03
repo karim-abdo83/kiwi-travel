@@ -1,5 +1,6 @@
 import { TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { mainImage } from "@/lib/utils";
+import { privateToursEnabled } from "@/lib/private-tours";
 import {
   adminProcedure,
   createTRPCRouter,
@@ -52,6 +53,8 @@ export const tripRouter = createTRPCRouter({
         adultTripPriceInCents: true,
         isAvailable: true,
         isFeatured: true,
+        serviceFormat: true,
+        isVip: true,
         isConfirmationRequired: true,
       },
     });
@@ -313,15 +316,22 @@ export const tripRouter = createTRPCRouter({
           ? inArray(country.id, input.countries)
           : undefined;
 
+      const tokens = input.search?.trim().split(/\s+/) ?? [];
+      const privateWords = /^(private|individual|vip|privat|individuell|индивидуальн\p{L}*|частн\p{L}*|özel)$/iu;
+      const inferredPrivate = privateToursEnabled && tokens.some((token) => privateWords.test(token));
+      const searchText = inferredPrivate ? tokens.filter((token) => !privateWords.test(token)).join(" ") : input.search;
+      const format = privateToursEnabled
+        ? (input.format === "group" || input.format === "private-vip" ? input.format : inferredPrivate ? "private-vip" : "all")
+        : "all";
+      const formatCondition = format === "group" ? eq(trip.serviceFormat, "group")
+        : format === "private-vip" ? or(eq(trip.serviceFormat, "private"), eq(trip.isVip, true))
+        : undefined;
       const searchCondition =
-        input.search !== undefined && input.search.length !== 0
+        searchText
           ? or(
-              ilike(trip.titleEn, `%${input.search}%`),
-              ilike(trip.titleRu, `%${input.search}%`),
-              ilike(destination.nameEn, `%${input.search}%`),
-              ilike(destination.nameRu, `%${input.search}%`),
-              ilike(country.nameEn, `%${input.search}%`),
-              ilike(country.nameRu, `%${input.search}%`),
+              ...[trip.titleEn, trip.titleRu, destination.nameEn, destination.nameRu, country.nameEn, country.nameRu,
+                ...(privateToursEnabled ? [trip.titleDe, trip.titleTr, destination.nameDe, destination.nameTr, country.nameDe, country.nameTr] : []),
+              ].map((column) => ilike(column, `%${privateToursEnabled && searchText === "شرم" ? "Sharm" : searchText}%`)),
             )
           : undefined;
 
@@ -334,6 +344,7 @@ export const tripRouter = createTRPCRouter({
         destinationsCondition,
         countriesCondition,
         searchCondition,
+        formatCondition,
       );
 
       // ========= pagination control ==========
@@ -434,6 +445,27 @@ export const tripRouter = createTRPCRouter({
             };
           }),
         }));
+    }),
+  listPrivateTours: publicProcedure
+    .input(z.object({ locale: z.enum(["en", "ru", "de", "tr"]), featured: z.boolean() }))
+    .query(async ({ ctx, input }) => {
+      if (!privateToursEnabled) return [];
+      const title = { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr }[input.locale];
+      const city = { en: destination.nameEn, ru: destination.nameRu, de: destination.nameDe, tr: destination.nameTr }[input.locale];
+      const countryName = { en: country.nameEn, ru: country.nameRu, de: country.nameDe, tr: country.nameTr }[input.locale];
+      return ctx.db
+        .select({ id: trip.id, slug: trip.slug, title, city, countryName,
+          cityId: destination.id, countryId: country.id, assets: trip.assetsUrls,
+          duration: trip.duration, confirmation: trip.isConfirmationRequired, manualQuote: trip.manualQuote })
+        .from(trip)
+        .innerJoin(destination, eq(trip.destinationId, destination.id))
+        .innerJoin(country, eq(destination.countryId, country.id))
+        .where(and(eq(trip.isAvailable, true),
+          or(eq(trip.serviceFormat, "private"), eq(trip.isVip, true)),
+          input.featured ? eq(trip.featuredOnHomepage, true) : undefined,
+          sql`trim(${title}) <> ''`, sql`trim(${city}) <> ''`, sql`trim(${countryName}) <> ''`))
+        .orderBy(countryName, city, trip.id)
+        .then((rows) => rows.map(({ assets, ...row }) => ({ ...row, image: mainImage(assets) })));
     }),
   listFeatured: publicProcedure.query(
     async ({ ctx }) =>

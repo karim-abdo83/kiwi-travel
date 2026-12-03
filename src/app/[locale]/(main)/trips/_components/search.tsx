@@ -20,6 +20,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { cn, localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
+import { privateTourLabels, privateToursEnabled } from "@/lib/private-tours";
 import {
   tripSearchFormSchema,
   TripSearchFormValues,
@@ -188,6 +189,20 @@ export function Search({
 
               {isExtraFiltersOpen && (
                 <div className="mt-4 grid gap-6 border-t pt-4">
+                  {privateToursEnabled && (
+                    <FormField control={form.control} name="format" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t("tripTypesLabel")}</FormLabel>
+                        <FormControl>
+                          <select className="w-full rounded-md border bg-background p-2" {...field} value={field.value ?? "all"}>
+                            <option value="all">{({ ru: "Все туры", de: "Alle Touren", tr: "Tüm turlar" } as Record<string, string>)[locale] ?? "All tours"}</option>
+                            <option value="group">{({ ru: "Групповые", de: "Gruppentouren", tr: "Grup turları" } as Record<string, string>)[locale] ?? "Group"}</option>
+                            <option value="private-vip">{privateTourLabels(locale).privateTours}</option>
+                          </select>
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                  )}
                   <FormField
                     control={form.control}
                     name="price"

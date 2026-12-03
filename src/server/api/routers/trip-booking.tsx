@@ -1,3 +1,4 @@
+import { partyPrice, privateToursEnabled } from "@/lib/private-tours";
 import { mainImage } from "@/lib/utils";
 import {
   confirmNotification,
@@ -145,6 +146,8 @@ export const tripBookingRouter = createTRPCRouter({
           adultTripPriceInCents: true,
           childTripPriceInCents: true,
           isConfirmationRequired: true,
+          partyPricesInCents: true,
+          manualQuote: true,
         },
         where: ({ id }, { eq }) => eq(id, input.tripId),
       });
@@ -155,6 +158,16 @@ export const tripBookingRouter = createTRPCRouter({
           message: "Trip doesn't exist with provided `tripId`",
         });
       }
+
+      const tier = privateToursEnabled
+        ? partyPrice(trip.partyPricesInCents, input.adultsCount, input.childrenCount, input.infantsCount)
+        : undefined;
+      if (privateToursEnabled && (trip.manualQuote || (trip.partyPricesInCents.length && tier === undefined))) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This party size or pricing option cannot be booked online." });
+      }
+      const adultUnitPrice = tier ?? trip.adultTripPriceInCents;
+      const childUnitPrice = tier ?? trip.childTripPriceInCents;
+      const totalPriceInCents = adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount;
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -189,8 +202,9 @@ export const tripBookingRouter = createTRPCRouter({
               : user.firstName || null),
           userPhone: input.phone,
           userEmail: user.emailAddresses[0]!.emailAddress,
-          adultPriceInCents: trip.adultTripPriceInCents,
-          childPriceInCents: trip.childTripPriceInCents,
+          totalPriceInCents,
+          adultPriceInCents: adultUnitPrice,
+          childPriceInCents: childUnitPrice,
           adultsCount: input.adultsCount,
           childrenCount: input.childrenCount,
           infantsCount: input.infantsCount,
@@ -205,9 +219,9 @@ export const tripBookingRouter = createTRPCRouter({
       const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
 
       const telegramTotal =
-        (trip.adultTripPriceInCents / 100) * input.adultsCount +
-        (trip.childTripPriceInCents
-          ? (trip.childTripPriceInCents / 100) * input.childrenCount
+        (adultUnitPrice / 100) * input.adultsCount +
+        (childUnitPrice
+          ? (childUnitPrice / 100) * input.childrenCount
           : 0);
 
       const russianTelegramMessage = `🧾 <b>Новая бронь</b>
@@ -255,9 +269,9 @@ export const tripBookingRouter = createTRPCRouter({
       // Calculate totals for email
       const totalPeople =
         input.adultsCount + input.childrenCount + input.infantsCount;
-      const adultTotal = (trip.adultTripPriceInCents / 100) * input.adultsCount;
-      const childTotal = trip.childTripPriceInCents
-        ? (trip.childTripPriceInCents / 100) * input.childrenCount
+      const adultTotal = (adultUnitPrice / 100) * input.adultsCount;
+      const childTotal = childUnitPrice
+        ? (childUnitPrice / 100) * input.childrenCount
         : 0;
       const emailTotal = adultTotal + childTotal;
 
@@ -324,6 +338,8 @@ export const tripBookingRouter = createTRPCRouter({
           adultTripPriceInCents: true,
           childTripPriceInCents: true,
           isConfirmationRequired: true,
+          partyPricesInCents: true,
+          manualQuote: true,
         },
         where: ({ id }, { eq }) => eq(id, input.tripId),
       });
@@ -334,6 +350,16 @@ export const tripBookingRouter = createTRPCRouter({
           message: "Trip doesn't exist with provided `tripId`",
         });
       }
+
+      const tier = privateToursEnabled
+        ? partyPrice(trip.partyPricesInCents, input.adultsCount, input.childrenCount, input.infantsCount)
+        : undefined;
+      if (privateToursEnabled && (trip.manualQuote || (trip.partyPricesInCents.length && tier === undefined))) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This party size or pricing option cannot be booked online." });
+      }
+      const adultUnitPrice = tier ?? trip.adultTripPriceInCents;
+      const childUnitPrice = tier ?? trip.childTripPriceInCents;
+      const totalPriceInCents = adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount;
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -362,8 +388,9 @@ export const tripBookingRouter = createTRPCRouter({
           userName: input.name || null,
           userPhone: input.phone,
           userEmail: input.email,
-          adultPriceInCents: trip.adultTripPriceInCents,
-          childPriceInCents: trip.childTripPriceInCents,
+          totalPriceInCents,
+          adultPriceInCents: adultUnitPrice,
+          childPriceInCents: childUnitPrice,
           adultsCount: input.adultsCount,
           childrenCount: input.childrenCount,
           infantsCount: input.infantsCount,
@@ -378,9 +405,9 @@ export const tripBookingRouter = createTRPCRouter({
       const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
 
       const telegramTotal =
-        (trip.adultTripPriceInCents / 100) * input.adultsCount +
-        (trip.childTripPriceInCents
-          ? (trip.childTripPriceInCents / 100) * input.childrenCount
+        (adultUnitPrice / 100) * input.adultsCount +
+        (childUnitPrice
+          ? (childUnitPrice / 100) * input.childrenCount
           : 0);
 
       const russianTelegramMessage = `🧾 <b>Новая бронь</b>
@@ -429,9 +456,9 @@ export const tripBookingRouter = createTRPCRouter({
       // Calculate totals for email
       const totalPeople =
         input.adultsCount + input.childrenCount + input.infantsCount;
-      const adultTotal = (trip.adultTripPriceInCents / 100) * input.adultsCount;
-      const childTotal = trip.childTripPriceInCents
-        ? (trip.childTripPriceInCents / 100) * input.childrenCount
+      const adultTotal = (adultUnitPrice / 100) * input.adultsCount;
+      const childTotal = childUnitPrice
+        ? (childUnitPrice / 100) * input.childrenCount
         : 0;
       const emailTotal = adultTotal + childTotal;
 
@@ -849,6 +876,7 @@ async function sendEmail({
   subject: string;
   copyToAdmin?: boolean;
 }): Promise<void> {
+  if (process.env.KIWI_DISABLE_BOOKING_NOTIFICATIONS === "true" || process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview") return;
   const publicDir = path.join(process.cwd(), "public");
   const emailLogoPath = path.join(publicDir, "email-logo.png");
   const attachments = [
@@ -919,6 +947,7 @@ async function sendTelegramNotification(
   message: string,
   chatId = env.TELEGRAM_ADMIN_CHAT_ID,
 ) {
+  if (process.env.KIWI_DISABLE_BOOKING_NOTIFICATIONS === "true" || process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview") return;
   const token = env.TELEGRAM_BOT_TOKEN;
 
   if (!token || !chatId) {

@@ -10,9 +10,10 @@ const tripBookingFields = {
     .number({
       required_error: "Please select number of adults",
     })
+    .int()
     .min(1, "At least 1 adult is required"),
-  childrenCount: z.number(),
-  infantsCount: z.number(),
+  childrenCount: z.number().int().nonnegative(),
+  infantsCount: z.number().int().nonnegative(),
   phone: z
     .string()
     .min(1, "Phone number is required")

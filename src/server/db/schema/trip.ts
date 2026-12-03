@@ -44,6 +44,11 @@ export const trip = pgTable("trips", (c) => ({
   infantAge: c.text("infant_age").notNull().default(""),
   isAvailable: c.boolean("is_available").notNull(),
   isFeatured: c.boolean("is_featured").notNull(),
+  serviceFormat: c.text("service_format", { enum: ["group", "private"] }),
+  isVip: c.boolean("is_vip").notNull().default(false),
+  featuredOnHomepage: c.boolean("featured_on_homepage").notNull().default(false),
+  partyPricesInCents: c.integer("party_prices_in_cents").array().notNull().default(sql`'{}'`),
+  manualQuote: c.boolean("manual_quote").notNull().default(false),
   badge: c.text("badge", { enum: tripBadges }),
   isConfirmationRequired: c
     .boolean("is_confirmation_required")

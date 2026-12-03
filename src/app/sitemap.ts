@@ -9,6 +9,7 @@ import {
   localizedUrl,
 } from "@/lib/seo/alternates";
 import { getCountrySlug } from "@/lib/country-slug";
+import { privateToursEnabled } from "@/lib/private-tours";
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
@@ -32,6 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Static, localized top-level routes
   const staticLocalized: MetadataRoute.Sitemap = [
+    ...(privateToursEnabled ? localizedEntries("/private-tours", { changeFrequency: "daily", priority: 0.8 }) : []),
     ...localizedEntries("", {
       lastModified: now,
       changeFrequency: "daily",

@@ -69,6 +69,11 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(url, 301);
   }
 
+  // Preview uses isolated services and must not consume the live rate limit.
+  if (process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview") {
+    return createIntlMiddleware(routing)(req);
+  }
+
   const ip = ipAddress(req) ?? "127.0.0.1";
 
   const { success } = await ratelimit.limit(ip);
@@ -76,6 +81,7 @@ export default clerkMiddleware(async (auth, req) => {
   if (!success)
     return new NextResponse(
       "You have reached the limit of requests, please reduce your requests speed :).",
+      { status: 429 },
     );
 
   return createIntlMiddleware(routing)(req);

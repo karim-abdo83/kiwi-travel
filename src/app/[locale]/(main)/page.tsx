@@ -10,6 +10,11 @@ import FaqSection from "./_components/faqhome";
 import type { Metadata } from "next";
 import { buildAlternates } from "@/lib/seo/alternates";
 import { getLocale } from "next-intl/server";
+import { Link } from "@/i18n/routing";
+import { privateToursEnabled, privateTourLabels } from "@/lib/private-tours";
+import { type AppLocale } from "@/lib/seo/alternates";
+import { api } from "@/trpc/server";
+import { PrivateTourCards } from "./_components/private-tour-cards";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -26,11 +31,24 @@ export default function Page() {
       <WeProvide />
       <PopularDestinations />
 
-      <FeaturedTrips />
+      {privateToursEnabled ? <PrivateToursHomepage /> : <FeaturedTrips />}
       <WhyChooseUs />
       <Testimonials />
       <AboutUs />
       <FaqSection />
     </main>
+  );
+}
+
+async function PrivateToursHomepage() {
+  const locale = (await getLocale()) as AppLocale;
+  const labels = privateTourLabels(locale);
+  const tours = await api.trip.listPrivateTours({ locale, featured: true });
+  return (
+    <section className="container mx-auto space-y-5 px-4 py-12">
+      <h2 className="text-3xl font-bold">{labels.privateTours}</h2>
+      <PrivateTourCards tours={tours} locale={locale} />
+      <Link className="inline-block font-semibold text-primary underline" href="/private-tours">{labels.viewAll}</Link>
+    </section>
   );
 }

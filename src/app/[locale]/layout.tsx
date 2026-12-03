@@ -65,6 +65,7 @@ export default async function RootLayout({
   params,
 }: Readonly<{ children: React.ReactNode } & PageParams<{ locale: string }>>) {
   const { locale } = await params;
+  const isPreview = process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview";
 
   if (!hasLocale(routing.locales, locale)) {
     notFound();
@@ -81,6 +82,7 @@ export default async function RootLayout({
         <link rel="preload" as="image" href="/hero1.jpg" />
         <link rel="preload" as="image" href="/mobile1.jpg" />
 
+        {!isPreview && <>
         <Script
           async
           src="https://www.googletagmanager.com/gtag/js?id=AW-17215052073"
@@ -106,6 +108,7 @@ export default async function RootLayout({
             />
           </div>
         </noscript>
+        </>}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -144,15 +147,15 @@ export default async function RootLayout({
         />
       </head>
       <body suppressHydrationWarning={true}>
-        <AttributionTracker />
-        <noscript>
+        {!isPreview && <AttributionTracker />}
+        {!isPreview && <noscript>
           <iframe
             src="https://www.googletagmanager.com/ns.html?id=GTM-PTKXXBPK"
             height="0"
             width="0"
             style={{ display: "none", visibility: "hidden" }}
           ></iframe>
-        </noscript>
+        </noscript>}
         <NextIntlClientProvider>
           <Providers locale={locale}>
             <Suspense>

@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
+import { partyPrice, privateTourLabels, privateToursEnabled, quoteLabel } from "@/lib/private-tours";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -59,6 +60,9 @@ import { useLocale } from "next-intl";
 import { formatRating } from "@/lib/utils";
 import { TripPrice } from "@/components/trip-price";
 interface BookingFormProps {
+  partyPrices: number[];
+  manualQuote: boolean;
+  confirmation: boolean;
   duration: string;
   availableDays: (typeof days)[number][];
   tripId: number;
@@ -72,6 +76,9 @@ interface BookingFormProps {
 }
 
 const BookingForm = ({
+  partyPrices,
+  manualQuote,
+  confirmation,
   duration,
   availableDays,
   tripId,
@@ -85,6 +92,9 @@ const BookingForm = ({
 }: BookingFormProps) => {
   const t = useTranslations("TripDetailsPage.bookingForm");
   const locale = useLocale();
+  const quoteOnly = privateToursEnabled && manualQuote;
+  const tierPrices = privateToursEnabled ? partyPrices : [];
+  const minimumTierPrice = tierPrices.length ? Math.min(...tierPrices) / 100 : undefined;
   const { isSignedIn, isLoaded } = useAuth();
   const mappedDays = availableDays.map((item) => days.indexOf(item));
 
@@ -101,7 +111,7 @@ const BookingForm = ({
       <CardContent className="space-y-0 p-0">
         {/* <Button onClick={() => testMutate()}>Test Email</Button> */}
         {/* Price Header Section */}
-        <div className="px-6 pb-4 pt-6">
+        {!quoteOnly && <div className="px-6 pb-4 pt-6">
           <div className="mb-1 text-lg text-gray-500">{t("priceFrom")}</div>
           <div className="space-y-2">
             <div className="space-y-3">
@@ -110,14 +120,14 @@ const BookingForm = ({
                   {t("perPerson")}
                 </span>
                 <TripPrice
-                  currency={locale === "en" || locale === "de" ? "€" : "$"}
-                  salePrice={adultPrice}
-                  originalPrice={originalPrice}
+                  currency={minimumTierPrice === undefined && (locale === "en" || locale === "de") ? "€" : "$"}
+                  salePrice={minimumTierPrice ?? adultPrice}
+                  originalPrice={minimumTierPrice === undefined ? originalPrice : null}
                   align="end"
                 />
               </div>
               {/* Child Price - only show if not null */}
-              {childPrice !== null && (
+              {minimumTierPrice === undefined && childPrice !== null && (
                 <div className="flex items-center justify-between">
                   <span className="text-md font-semibold text-gray-500">
                     {t("perChild")} ({childAge})
@@ -167,9 +177,12 @@ const BookingForm = ({
             ) : null}
           </div>
         </div>
+        }
         {/* Action Buttons */}
         <div className="space-y-3 px-6">
-          <BookingSubmitDialog
+          {!(privateToursEnabled && manualQuote) && <BookingSubmitDialog
+            partyPrices={privateToursEnabled ? partyPrices : []}
+            confirmation={confirmation}
             mappedDays={mappedDays}
             adultPrice={adultPrice}
             childPrice={childPrice}
@@ -178,7 +191,7 @@ const BookingForm = ({
             tripId={tripId}
             isSignedIn={isSignedIn}
             locale={locale}
-          />
+          />}
           {/* ) : (
         <SignInButton>
           <Button 
@@ -213,7 +226,7 @@ const BookingForm = ({
             <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
               <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0020.885 3.488" />
             </svg>
-            {t("contactViaWhatsApp")}
+            {privateToursEnabled && manualQuote ? quoteLabel(locale) : t("contactViaWhatsApp")}
           </TrackedContactLink>
         </div>
         {/* Features Section */}
@@ -275,6 +288,8 @@ const BookingForm = ({
 };
 
 interface BookingSubmitDialog {
+  partyPrices: number[];
+  confirmation: boolean;
   mappedDays: number[];
   tripId: number;
   adultPrice: number;
@@ -286,6 +301,8 @@ interface BookingSubmitDialog {
 }
 
 const BookingSubmitDialog = ({
+  partyPrices,
+  confirmation,
   mappedDays,
   tripId,
   adultPrice,
@@ -362,16 +379,20 @@ const BookingSubmitDialog = ({
   const infants = form.watch("infantsCount") || 0;
 
   // Calculate total price based on traveler types
-  const adultTotal = adultPrice * adults;
-  const childTotal = (childPrice ?? 0) * children;
+  const tier = partyPrice(partyPrices, adults, children, infants);
+  const adultUnit = tier === undefined ? adultPrice : tier / 100;
+  const childUnit = tier === undefined ? (childPrice ?? 0) : tier / 100;
+  const adultTotal = adultUnit * adults;
+  const childTotal = childUnit * children;
   const totalPrice = (adultTotal + childTotal).toFixed(2);
+  const currencySymbol = partyPrices.length === 0 && (locale === "en" || locale === "de") ? "€" : "$";
 
   const handleIncreaseCount = (
     field: "adultsCount" | "childrenCount" | "infantsCount",
   ) => {
     const current = form.getValues(field) || 0;
     const max = 10;
-    if (current < max) {
+    if (current < max && (!partyPrices.length || adults + children + infants < partyPrices.length)) {
       form.setValue(field, current + 1, { shouldValidate: true });
     }
   };
@@ -424,7 +445,7 @@ const BookingSubmitDialog = ({
           id={`book-trip-open-dialog-id-${tripId}`}
           className="w-full rounded-full py-6"
         >
-          {t("bookNow")}
+          {privateToursEnabled && confirmation ? privateTourLabels(locale).request : t("bookNow")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-screen overflow-y-auto sm:max-w-[425px]">
@@ -791,11 +812,11 @@ const BookingSubmitDialog = ({
                   <div className="flex items-center justify-between">
                     <span>
                       {t("adults")} ({adults}) &times;{" "}
-                      {locale === "en" || locale === "de" ? "€" : "$"}
-                      {adultPrice}
+                      {currencySymbol}
+                      {adultUnit}
                     </span>
                     <span>
-                      {locale === "en" || locale === "de" ? "€" : "$"}
+                      {currencySymbol}
                       {adultTotal.toFixed(2)}
                     </span>
                   </div>
@@ -804,11 +825,11 @@ const BookingSubmitDialog = ({
                   <div className="flex items-center justify-between">
                     <span>
                       {t("children")} ({children}) &times;{" "}
-                      {locale === "en" || locale === "de" ? "€" : "$"}
-                      {childPrice}
+                      {currencySymbol}
+                      {childUnit}
                     </span>
                     <span>
-                      {locale === "en" || locale === "de" ? "€" : "$"}
+                      {currencySymbol}
                       {childTotal.toFixed(2)}
                     </span>
                   </div>
@@ -825,7 +846,7 @@ const BookingSubmitDialog = ({
               <div className="flex items-center justify-between border-t pt-2">
                 <span className="font-bold">{t("total")}</span>
                 <span className="font-bold">
-                  {locale === "en" || locale === "de" ? "€" : "$"}
+                  {currencySymbol}
                   {totalPrice}
                 </span>
               </div>

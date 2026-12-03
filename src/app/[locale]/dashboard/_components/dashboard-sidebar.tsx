@@ -33,6 +33,11 @@ const sidebarNavItems = [
     icon: Map,
   },
   {
+    title: "Private & VIP Tours",
+    href: "/dashboard/private-tours",
+    icon: Star,
+  },
+  {
     title: "Trips Features",
     href: "/dashboard/features",
     icon: Sparkles,

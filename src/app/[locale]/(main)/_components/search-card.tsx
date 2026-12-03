@@ -18,6 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { Link } from "@/i18n/routing";
+import { privateToursEnabled } from "@/lib/private-tours";
 import { localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { ChevronsUpDown, Search, Sliders, MapPin, Plane } from "lucide-react";
@@ -70,6 +71,21 @@ const getLocalizedValue = (locale: string, obj: any, key: string): string => {
 };
 
 export default function SearchCard() {
+  return privateToursEnabled ? <CompactSearch /> : <LegacySearchCard />;
+}
+
+function CompactSearch() {
+  const t = useTranslations("HomePage.hero");
+  const locale = useLocale();
+  return (
+    <form action={`/${locale}/trips`} className="mx-auto flex w-full max-w-xl gap-2 rounded-xl bg-background p-3">
+      <input name="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} className="min-w-0 flex-1 rounded-md border bg-background px-3 text-foreground" />
+      <Button type="submit"><Search className="size-4" />{t("search")}</Button>
+    </form>
+  );
+}
+
+function LegacySearchCard() {
   const t = useTranslations("HomePage.hero");
 
   const locale = useLocale();

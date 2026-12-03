@@ -16,6 +16,7 @@ export const tripBooking = pgTable(
     userPhone: c.text("user_phone").notNull(),
     userEmail: c.text("user_email").notNull(),
     adultPriceInCents: c.integer("adult_price_in_cents").notNull(),
+    totalPriceInCents: c.integer("total_price_in_cents"),
     childPriceInCents: c.integer("child_price_in_cents").notNull().default(0),
     tripId: c
       .integer("trip_id")
