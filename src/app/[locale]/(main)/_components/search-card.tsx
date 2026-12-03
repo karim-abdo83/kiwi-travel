@@ -18,7 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { Link } from "@/i18n/routing";
-import { privateToursEnabled } from "@/lib/private-tours";
+import { privateTourLabels, privateToursEnabled, tourSearchLabels } from "@/lib/private-tours";
 import { localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { ChevronsUpDown, Search, Sliders, MapPin, Plane } from "lucide-react";
@@ -77,10 +77,29 @@ export default function SearchCard() {
 function CompactSearch() {
   const t = useTranslations("HomePage.hero");
   const locale = useLocale();
+  const labels = tourSearchLabels(locale);
+  const formats = [
+    ["all", labels.all],
+    ["group", labels.group],
+    ["private-vip", privateTourLabels(locale).privateTours],
+  ] as const;
   return (
-    <form action={`/${locale}/trips`} className="mx-auto flex w-full max-w-xl gap-2 rounded-xl bg-background p-3">
-      <input name="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} className="min-w-0 flex-1 rounded-md border bg-background px-3 text-foreground" />
-      <Button type="submit"><Search className="size-4" />{t("search")}</Button>
+    <form action={`/${locale}/trips`} className="mx-auto w-full max-w-xl space-y-3 rounded-xl bg-background p-3">
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">{labels.format}</legend>
+        {formats.map(([value, label]) => (
+          <label key={value} className="cursor-pointer">
+            <input type="radio" name="format" value={value} defaultChecked={value === "all"} className="peer sr-only" />
+            <span className="flex min-h-10 items-center rounded-full border px-3 py-1.5 text-sm font-medium text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+              {label}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex gap-2">
+        <input name="search" aria-label={labels.placeholder} placeholder={labels.placeholder} className="min-w-0 flex-1 rounded-md border bg-background px-3 text-foreground" />
+        <Button type="submit"><Search className="size-4" />{t("search")}</Button>
+      </div>
     </form>
   );
 }

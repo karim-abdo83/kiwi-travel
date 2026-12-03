@@ -1,6 +1,19 @@
 export const privateToursEnabled =
   process.env.NEXT_PUBLIC_PRIVATE_TOURS_ENABLED === "true";
 
+export function tourSearchLabels(locale: string) {
+  switch (locale) {
+    case "ru":
+      return { all: "Все экскурсии", group: "Групповые", format: "Формат экскурсии", placeholder: "Страна, город или экскурсия" };
+    case "de":
+      return { all: "Alle Touren", group: "Gruppentouren", format: "Tourformat", placeholder: "Land, Stadt oder Tour" };
+    case "tr":
+      return { all: "Tüm turlar", group: "Grup turları", format: "Tur türü", placeholder: "Ülke, şehir veya tur" };
+    default:
+      return { all: "All tours", group: "Group", format: "Tour format", placeholder: "Country, city or tour" };
+  }
+}
+
 export function partyPrice(prices: number[], adults: number, children: number, infants: number) {
   return adults + children + infants <= prices.length
     ? prices[adults + children - 1]

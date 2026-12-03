@@ -40,6 +40,10 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const awaitedSearchParams = await searchParams;
+  const format = privateToursEnabled &&
+    (awaitedSearchParams.format === "group" || awaitedSearchParams.format === "private-vip")
+    ? awaitedSearchParams.format
+    : undefined;
 
   const initialSearchValue =
     typeof awaitedSearchParams.search === "string"
@@ -62,13 +66,14 @@ export default async function Page({
   return (
     <main className="container mx-auto mt-14 flex grid-cols-3 flex-col-reverse gap-4 px-4 py-8 lg:grid lg:px-0">
       <SearchProvider
-        key={JSON.stringify([initialCountryIds, initialSearchValue])}
-        initialSearchValue={{ countries: initialCountryIds, search: privateToursEnabled ? initialSearchValue : undefined }}
+        key={JSON.stringify([initialCountryIds, initialSearchValue, format])}
+        initialSearchValue={{ countries: initialCountryIds, search: privateToursEnabled ? initialSearchValue : undefined, format }}
       >
         <TripResults />
         <Search
           initialValue={initialSearchValue}
           initialCountryIds={initialCountryIds}
+          initialFormat={format}
         />
       </SearchProvider>
     </main>
