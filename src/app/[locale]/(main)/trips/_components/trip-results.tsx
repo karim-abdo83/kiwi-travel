@@ -12,8 +12,7 @@ import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripPrice } from "@/components/trip-price";
 import { PLACEHOLDER_IMAGE, TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { Link } from "@/i18n/routing";
-import { searchDisplayName } from "@/lib/tour-search";
-import { formatRating } from "@/lib/utils";
+import { formatRating, localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import {
   Calendar,
@@ -41,6 +40,7 @@ export function TripResults() {
   );
 
   const locale = useLocale();
+  const localeAttribute = localeAttributeFactory(locale);
 
   if (!data || isLoading) {
     return (
@@ -122,7 +122,7 @@ export function TripResults() {
                 <TripCardBadge badge={trip.badge} />
                 <Image
                   src={trip.image || PLACEHOLDER_IMAGE}
-                  alt={searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
+                  alt={localeAttribute(trip, "title")}
                   fill
                   className="object-cover"
                 />
@@ -131,14 +131,14 @@ export function TripResults() {
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="text-lg font-bold">
-                      {searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
+                      {localeAttribute(trip, "title")}
                     </h3>
                     <Link
                       href={`/destinations/${trip.destinationSlug}`}
                       className="mt-1 flex items-center text-sm text-muted-foreground hover:text-primary"
                     >
                       <MapPin className="mr-1 h-4 w-4" />
-                      {searchDisplayName(locale, { en: trip.locationEn, ru: trip.locationRu, de: trip.locationDe, tr: trip.locationTr })}
+                      {localeAttribute(trip, "location")}
                     </Link>
                   </div>
                   <div className="text-right">

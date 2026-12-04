@@ -1,8 +1,6 @@
 import { TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { mainImage } from "@/lib/utils";
-import { getCountrySlug } from "@/lib/country-slug";
 import { privateToursEnabled } from "@/lib/private-tours";
-import { tourSearchConditions } from "@/server/api/tour-search-conditions";
 import {
   adminProcedure,
   createTRPCRouter,
@@ -26,6 +24,7 @@ import {
   countDistinct,
   eq,
   gte,
+  ilike,
   inArray,
   lte,
   or,
@@ -317,14 +316,35 @@ export const tripRouter = createTRPCRouter({
           ? inArray(country.id, input.countries)
           : undefined;
 
+      const tokens = input.search?.trim().split(/\s+/) ?? [];
+      const privateWords = /^(private|individual|vip|privat|individuell|индивидуальн\p{L}*|частн\p{L}*|özel)$/iu;
+      const inferredPrivate = privateToursEnabled && tokens.some((token) => privateWords.test(token));
+      const searchText = inferredPrivate ? tokens.filter((token) => !privateWords.test(token)).join(" ") : input.search;
+      const format = privateToursEnabled
+        ? (input.format === "group" || input.format === "private-vip" ? input.format : inferredPrivate ? "private-vip" : "all")
+        : "all";
+      const formatCondition = format === "group" ? eq(trip.serviceFormat, "group")
+        : format === "private-vip" ? or(eq(trip.serviceFormat, "private"), eq(trip.isVip, true))
+        : undefined;
+      const searchCondition =
+        searchText
+          ? or(
+              ...[trip.titleEn, trip.titleRu, destination.nameEn, destination.nameRu, country.nameEn, country.nameRu,
+                ...(privateToursEnabled ? [trip.titleDe, trip.titleTr, destination.nameDe, destination.nameTr, country.nameDe, country.nameTr] : []),
+              ].map((column) => ilike(column, `%${privateToursEnabled && searchText === "شرم" ? "Sharm" : searchText}%`)),
+            )
+          : undefined;
+
       const conditions = and(
-        tourSearchConditions(input.search, input.format),
+        eq(trip.isAvailable, true),
         dateCondition,
         typeCondition,
         priceLowerCondition,
         priceGreaterCondition,
         destinationsCondition,
         countriesCondition,
+        searchCondition,
+        formatCondition,
       );
 
       // ========= pagination control ==========
@@ -371,8 +391,6 @@ export const tripRouter = createTRPCRouter({
           slug: trip.slug,
           titleEn: trip.titleEn,
           titleRu: trip.titleRu,
-          titleDe: trip.titleDe,
-          titleTr: trip.titleTr,
           assets: trip.assetsUrls,
           priceInCents: trip.adultTripPriceInCents,
           englishPriceInCents: trip.englishAdultTripPriceInCents,
@@ -384,10 +402,6 @@ export const tripRouter = createTRPCRouter({
           countryRu: country.nameRu,
           destinationEn: destination.nameEn,
           destinationRu: destination.nameRu,
-          countryDe: country.nameDe,
-          countryTr: country.nameTr,
-          destinationDe: destination.nameDe,
-          destinationTr: destination.nameTr,
           destinationId: destination.id,
           destinationSlug: destination.slug,
         })
@@ -410,14 +424,10 @@ export const tripRouter = createTRPCRouter({
               slug: item.slug,
               titleEn: item.titleEn,
               titleRu: item.titleRu,
-              titleDe: item.titleDe,
-              titleTr: item.titleTr,
               destinationId: item.destinationId,
               destinationSlug: item.destinationSlug,
               locationEn: `${item.countryEn}, ${item.destinationEn}`,
               locationRu: `${item.countryRu}, ${item.destinationRu}`,
-              locationDe: item.destinationDe ? `${item.countryDe ?? item.countryEn}, ${item.destinationDe}` : null,
-              locationTr: item.destinationTr ? `${item.countryTr || item.countryEn}, ${item.destinationTr}` : null,
               price: Math.floor(item.priceInCents / 100),
               englishPrice: Math.floor(
                 (item.englishPriceInCents ?? item.priceInCents) / 100,
@@ -435,25 +445,6 @@ export const tripRouter = createTRPCRouter({
             };
           }),
         }));
-    }),
-  searchSuggestions: publicProcedure
-    .input(tripSearchFormSchema.pick({ search: true, format: true }))
-    .query(async ({ ctx, input }) => {
-      if (!input.search || input.search.trim().length < 2) return [];
-      return ctx.db.select({
-        id: trip.id, slug: trip.slug,
-        title: { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr },
-        city: { en: destination.nameEn, ru: destination.nameRu, de: destination.nameDe, tr: destination.nameTr },
-        citySlug: destination.slug,
-        country: { en: country.nameEn, ru: country.nameRu, de: country.nameDe, tr: country.nameTr },
-      }).from(trip)
-        .innerJoin(destination, eq(trip.destinationId, destination.id))
-        .innerJoin(country, eq(destination.countryId, country.id))
-        .where(tourSearchConditions(input.search, input.format))
-        .orderBy(trip.id).limit(8)
-        .then((rows) => rows.map((row) => ({ ...row, countrySlug: getCountrySlug({
-          nameEn: row.country.en, nameRu: row.country.ru, nameTr: row.country.tr, nameDe: row.country.de,
-        }) })));
     }),
   listPrivateTours: publicProcedure
     .input(z.object({ locale: z.enum(["en", "ru", "de", "tr"]), featured: z.boolean() }))

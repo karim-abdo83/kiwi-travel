@@ -43,7 +43,6 @@ import { z } from "zod";
 import { useLocale } from "next-intl";
 import { RichTextEditor } from "./rich-text-editor";
 import UploadFilesField, { AssetFile } from "./upload-files-field";
-import { TicketPricingEditor } from "./ticket-pricing-editor";
 import {
   UploadProgressDialog,
   type FileWithProgress,
@@ -215,7 +214,6 @@ export function TripForm({ initialData, id }: TripFormProps) {
       isVip: initialData?.isVip ?? false,
       featuredOnHomepage: initialData?.featuredOnHomepage ?? false,
       manualQuote: initialData?.manualQuote ?? false,
-      ticketPricing: initialData?.ticketPricing ?? null,
       partyPricesInCents: initialData?.partyPricesInCents ?? [],
       badge: initialData?.badge ?? null,
       isConfirmationRequired: initialData?.isConfirmationRequired || false,
@@ -1140,13 +1138,6 @@ export function TripForm({ initialData, id }: TripFormProps) {
               </FormItem>
             )}
           />
-
-          <FormField control={form.control} name="ticketPricing" render={({ field, fieldState }) => (
-            <FormItem>
-              <TicketPricingEditor value={field.value} onChange={field.onChange} />
-              {fieldState.error && <p role="alert" className="text-sm text-destructive">Check the ticket names, ages, prices, and capacity before saving.</p>}
-            </FormItem>
-          )} />
 
           {/* Promotional badge */}
           <FormField
