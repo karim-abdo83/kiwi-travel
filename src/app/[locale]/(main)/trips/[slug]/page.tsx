@@ -536,6 +536,7 @@ export default async function TripDetailsPage({
                 tripId={trip.id}
                 adultPrice={adultPrice}
                 partyPrices={trip.partyPricesInCents}
+                ticketPricing={trip.ticketPricing}
                 manualQuote={trip.manualQuote}
                 confirmation={trip.isConfirmationRequired}
                 originalPrice={originalPrice}
@@ -618,6 +619,7 @@ export default async function TripDetailsPage({
               tripId={trip.id}
               adultPrice={adultPrice}
               partyPrices={trip.partyPricesInCents}
+              ticketPricing={trip.ticketPricing}
               manualQuote={trip.manualQuote}
               confirmation={trip.isConfirmationRequired}
               originalPrice={originalPrice}

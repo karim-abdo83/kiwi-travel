@@ -27,6 +27,7 @@ interface BookingEmailProps {
     adultsCount: number;
     infantsCount: number;
     totalAmount: number;
+    currency?: "USD" | "EUR";
     tripTitle: string;
     hotelNameAddress?: string;
     roomNumberOrSpecialRequests?: string;
@@ -107,7 +108,7 @@ export const BookingEmail = ({
                 </tr>
                 <tr>
                   <td style={tdLeft}>Trip Price</td>
-                  <td style={tdRight}>${bookingData.totalAmount}</td>
+                  <td style={tdRight}>{bookingData.currency === "EUR" ? "€" : "$"}{bookingData.totalAmount}</td>
                 </tr>
                 <tr>
                   <td style={tdLeft}>Payment Method</td>

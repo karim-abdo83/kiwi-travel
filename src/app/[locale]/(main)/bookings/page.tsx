@@ -104,7 +104,9 @@ export default async function BookingsPage() {
                             {localeAttribute(booking, "title")}
                           </span>
                           <div className="text-xl font-bold">
-                            ${booking.price}
+                            {booking.ticketTotal
+                              ? new Intl.NumberFormat(locale, { style: "currency", currency: booking.ticketTotal.currency }).format(booking.ticketTotal.cents / 100)
+                              : `$${booking.price}`}
                           </div>
                         </CardTitle>
                       </CardHeader>

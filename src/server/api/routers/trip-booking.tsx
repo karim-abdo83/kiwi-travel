@@ -1,4 +1,5 @@
 import { partyPrice, privateToursEnabled } from "@/lib/private-tours";
+import { quoteTickets, ticketPlanForLocale } from "@/lib/ticket-pricing";
 import { mainImage } from "@/lib/utils";
 import {
   confirmNotification,
@@ -83,6 +84,10 @@ export const tripBookingRouter = createTRPCRouter({
             locationEn: `${item.trip.destination.country.nameEn}, ${item.trip.destination.nameEn}`,
             locationRu: `${item.trip.destination.country.nameRu}, ${item.trip.destination.nameRu}`,
             price: Math.floor(item.trip.adultTripPriceInCents / 100),
+            ticketTotal: item.ticketPriceSnapshot ? {
+              cents: item.ticketPriceSnapshot.totalPriceInCents,
+              currency: item.ticketPriceSnapshot.currency,
+            } : null,
           })),
         ),
   ),
@@ -148,6 +153,7 @@ export const tripBookingRouter = createTRPCRouter({
           isConfirmationRequired: true,
           partyPricesInCents: true,
           manualQuote: true,
+          ticketPricing: true,
         },
         where: ({ id }, { eq }) => eq(id, input.tripId),
       });
@@ -159,15 +165,28 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const tier = privateToursEnabled
+      const pricingLocale = input.pricingLocale ?? locale;
+      const plan = ticketPlanForLocale(trip.ticketPricing, pricingLocale);
+      const ticketPriceSnapshot = plan && input.ticketSelection
+        ? quoteTickets(plan, input.ticketSelection, pricingLocale)
+        : null;
+      if ((plan && !ticketPriceSnapshot) || (!plan && input.ticketSelection)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid ticket selection or missing group price." });
+      }
+      if (ticketPriceSnapshot && (input.expectedTicketTotal?.currency !== ticketPriceSnapshot.currency ||
+        input.expectedTicketTotal.cents !== ticketPriceSnapshot.totalPriceInCents)) {
+        throw new TRPCError({ code: "CONFLICT", message: "Ticket prices have changed. Refresh the page and check the new total." });
+      }
+      const tier = privateToursEnabled && !plan
         ? partyPrice(trip.partyPricesInCents, input.adultsCount, input.childrenCount, input.infantsCount)
         : undefined;
-      if (privateToursEnabled && (trip.manualQuote || (trip.partyPricesInCents.length && tier === undefined))) {
+      if (privateToursEnabled && (trip.manualQuote || (!plan && trip.partyPricesInCents.length && tier === undefined))) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "This party size or pricing option cannot be booked online." });
       }
       const adultUnitPrice = tier ?? trip.adultTripPriceInCents;
       const childUnitPrice = tier ?? trip.childTripPriceInCents;
-      const totalPriceInCents = adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount;
+      const totalPriceInCents = ticketPriceSnapshot?.totalPriceInCents ?? (adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount);
+      const bookingCurrency = ticketPriceSnapshot?.currency ?? "USD";
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -203,11 +222,12 @@ export const tripBookingRouter = createTRPCRouter({
           userPhone: input.phone,
           userEmail: user.emailAddresses[0]!.emailAddress,
           totalPriceInCents,
+          ticketPriceSnapshot,
           adultPriceInCents: adultUnitPrice,
           childPriceInCents: childUnitPrice,
-          adultsCount: input.adultsCount,
-          childrenCount: input.childrenCount,
-          infantsCount: input.infantsCount,
+          adultsCount: ticketPriceSnapshot?.people ?? input.adultsCount,
+          childrenCount: ticketPriceSnapshot ? 0 : input.childrenCount,
+          infantsCount: ticketPriceSnapshot ? 0 : input.infantsCount,
           tripId: input.tripId,
           bookingDate: input.date,
           status: trip.isConfirmationRequired ? "pending" : "accepted",
@@ -218,11 +238,8 @@ export const tripBookingRouter = createTRPCRouter({
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/dashboard/bookings`;
       const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
 
-      const telegramTotal =
-        (adultUnitPrice / 100) * input.adultsCount +
-        (childUnitPrice
-          ? (childUnitPrice / 100) * input.childrenCount
-          : 0);
+      const telegramTotal = totalPriceInCents / 100;
+      const currencySymbol = bookingCurrency === "EUR" ? "€" : "$";
 
       const russianTelegramMessage = `🧾 <b>Новая бронь</b>
 🆔 <b>Trip ID:</b> ${input.tripId}
@@ -236,7 +253,7 @@ export const tripBookingRouter = createTRPCRouter({
 👨 <b>Взрослые:</b> ${input.adultsCount}
 👧 <b>Дети:</b> ${input.childrenCount}
 👶 <b>Младенцы:</b> ${input.infantsCount}
-💰 <b>Сумма:</b> $${telegramTotal}
+💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}
 💳 <b>Оплата:</b> Наличные
 🔗 <a href="${bookingLink}">Открыть в админке</a>
 🌍 <a href="${tripLink}">Ссылка на тур</a>`;
@@ -254,7 +271,7 @@ export const tripBookingRouter = createTRPCRouter({
 👨 <b>Adults:</b> ${input.adultsCount}
 👧 <b>Children:</b> ${input.childrenCount}
 👶 <b>Infants:</b> ${input.infantsCount}
-💰 <b>Total:</b> $${telegramTotal}
+💰 <b>Total:</b> ${currencySymbol}${telegramTotal}
 💳 <b>Payment:</b> Cash
 🔗 <a href="${bookingLink}">Open in dashboard</a>
 🌍 <a href="${tripLink}">Trip link</a>`;
@@ -269,11 +286,7 @@ export const tripBookingRouter = createTRPCRouter({
       // Calculate totals for email
       const totalPeople =
         input.adultsCount + input.childrenCount + input.infantsCount;
-      const adultTotal = (adultUnitPrice / 100) * input.adultsCount;
-      const childTotal = childUnitPrice
-        ? (childUnitPrice / 100) * input.childrenCount
-        : 0;
-      const emailTotal = adultTotal + childTotal;
+      const emailTotal = totalPriceInCents / 100;
 
       const emailHtml = await render(
         <BookingEmail
@@ -294,6 +307,7 @@ export const tripBookingRouter = createTRPCRouter({
             adultsCount: input.adultsCount,
             infantsCount: input.infantsCount,
             totalAmount: emailTotal,
+            currency: bookingCurrency,
             tripTitle: trip.titleEn,
             hotelNameAddress: input.hotelNameAddress,
             roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
@@ -311,7 +325,7 @@ export const tripBookingRouter = createTRPCRouter({
       return {
         bookingId: createdBooking!.id,
         bookingValue: emailTotal,
-        currency: "USD",
+        currency: bookingCurrency,
         productId: input.tripId,
         message: trip.isConfirmationRequired
           ? t("successMessageWithConfirm")
@@ -340,6 +354,7 @@ export const tripBookingRouter = createTRPCRouter({
           isConfirmationRequired: true,
           partyPricesInCents: true,
           manualQuote: true,
+          ticketPricing: true,
         },
         where: ({ id }, { eq }) => eq(id, input.tripId),
       });
@@ -351,15 +366,28 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const tier = privateToursEnabled
+      const pricingLocale = input.pricingLocale ?? locale;
+      const plan = ticketPlanForLocale(trip.ticketPricing, pricingLocale);
+      const ticketPriceSnapshot = plan && input.ticketSelection
+        ? quoteTickets(plan, input.ticketSelection, pricingLocale)
+        : null;
+      if ((plan && !ticketPriceSnapshot) || (!plan && input.ticketSelection)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid ticket selection or missing group price." });
+      }
+      if (ticketPriceSnapshot && (input.expectedTicketTotal?.currency !== ticketPriceSnapshot.currency ||
+        input.expectedTicketTotal.cents !== ticketPriceSnapshot.totalPriceInCents)) {
+        throw new TRPCError({ code: "CONFLICT", message: "Ticket prices have changed. Refresh the page and check the new total." });
+      }
+      const tier = privateToursEnabled && !plan
         ? partyPrice(trip.partyPricesInCents, input.adultsCount, input.childrenCount, input.infantsCount)
         : undefined;
-      if (privateToursEnabled && (trip.manualQuote || (trip.partyPricesInCents.length && tier === undefined))) {
+      if (privateToursEnabled && (trip.manualQuote || (!plan && trip.partyPricesInCents.length && tier === undefined))) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "This party size or pricing option cannot be booked online." });
       }
       const adultUnitPrice = tier ?? trip.adultTripPriceInCents;
       const childUnitPrice = tier ?? trip.childTripPriceInCents;
-      const totalPriceInCents = adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount;
+      const totalPriceInCents = ticketPriceSnapshot?.totalPriceInCents ?? (adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount);
+      const bookingCurrency = ticketPriceSnapshot?.currency ?? "USD";
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -389,11 +417,12 @@ export const tripBookingRouter = createTRPCRouter({
           userPhone: input.phone,
           userEmail: input.email,
           totalPriceInCents,
+          ticketPriceSnapshot,
           adultPriceInCents: adultUnitPrice,
           childPriceInCents: childUnitPrice,
-          adultsCount: input.adultsCount,
-          childrenCount: input.childrenCount,
-          infantsCount: input.infantsCount,
+          adultsCount: ticketPriceSnapshot?.people ?? input.adultsCount,
+          childrenCount: ticketPriceSnapshot ? 0 : input.childrenCount,
+          infantsCount: ticketPriceSnapshot ? 0 : input.infantsCount,
           tripId: input.tripId,
           bookingDate: input.date,
           status: trip.isConfirmationRequired ? "pending" : "accepted",
@@ -404,11 +433,8 @@ export const tripBookingRouter = createTRPCRouter({
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/dashboard/bookings`;
       const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
 
-      const telegramTotal =
-        (adultUnitPrice / 100) * input.adultsCount +
-        (childUnitPrice
-          ? (childUnitPrice / 100) * input.childrenCount
-          : 0);
+      const telegramTotal = totalPriceInCents / 100;
+      const currencySymbol = bookingCurrency === "EUR" ? "€" : "$";
 
       const russianTelegramMessage = `🧾 <b>Новая бронь</b>
 🆔 <b>Trip ID:</b> ${input.tripId}
@@ -422,7 +448,7 @@ export const tripBookingRouter = createTRPCRouter({
 👨 <b>Взрослые:</b> ${input.adultsCount}
 👧 <b>Дети:</b> ${input.childrenCount}
 👶 <b>Младенцы:</b> ${input.infantsCount}
-💰 <b>Сумма:</b> $${telegramTotal}
+💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}
 💳 <b>Оплата:</b> Наличные
 🔗 <a href="${bookingLink}">Открыть в админке</a>
 🌍 <a href="${tripLink}">Ссылка на тур</a>`;
@@ -440,7 +466,7 @@ export const tripBookingRouter = createTRPCRouter({
 👨 <b>Adults:</b> ${input.adultsCount}
 👧 <b>Children:</b> ${input.childrenCount}
 👶 <b>Infants:</b> ${input.infantsCount}
-💰 <b>Total:</b> $${telegramTotal}
+💰 <b>Total:</b> ${currencySymbol}${telegramTotal}
 💳 <b>Payment:</b> Cash
 🔗 <a href="${bookingLink}">Open in dashboard</a>
 🌍 <a href="${tripLink}">Trip link</a>`;
@@ -456,11 +482,7 @@ export const tripBookingRouter = createTRPCRouter({
       // Calculate totals for email
       const totalPeople =
         input.adultsCount + input.childrenCount + input.infantsCount;
-      const adultTotal = (adultUnitPrice / 100) * input.adultsCount;
-      const childTotal = childUnitPrice
-        ? (childUnitPrice / 100) * input.childrenCount
-        : 0;
-      const emailTotal = adultTotal + childTotal;
+      const emailTotal = totalPriceInCents / 100;
 
       const emailHtml = await render(
         <BookingEmail
@@ -477,6 +499,7 @@ export const tripBookingRouter = createTRPCRouter({
             adultsCount: input.adultsCount,
             infantsCount: input.infantsCount,
             totalAmount: emailTotal,
+            currency: bookingCurrency,
             tripTitle: trip.titleRu,
             hotelNameAddress: input.hotelNameAddress,
             roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
@@ -494,7 +517,7 @@ export const tripBookingRouter = createTRPCRouter({
       return {
         bookingId: createdBooking!.id,
         bookingValue: emailTotal,
-        currency: "USD",
+        currency: bookingCurrency,
         productId: input.tripId,
         message: trip.isConfirmationRequired
           ? t("successMessageWithConfirm")

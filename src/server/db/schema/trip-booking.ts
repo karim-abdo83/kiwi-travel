@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import { index, jsonb, pgTable } from "drizzle-orm/pg-core";
+import type { TicketQuote } from "@/lib/ticket-pricing";
 import { trip } from "./trip";
 import { review } from "./review";
 import type {
@@ -17,6 +18,7 @@ export const tripBooking = pgTable(
     userEmail: c.text("user_email").notNull(),
     adultPriceInCents: c.integer("adult_price_in_cents").notNull(),
     totalPriceInCents: c.integer("total_price_in_cents"),
+    ticketPriceSnapshot: c.jsonb("ticket_price_snapshot").$type<TicketQuote>(),
     childPriceInCents: c.integer("child_price_in_cents").notNull().default(0),
     tripId: c
       .integer("trip_id")

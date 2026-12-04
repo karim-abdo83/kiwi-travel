@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
 import { partyPrice, privateTourLabels, privateToursEnabled, quoteLabel } from "@/lib/private-tours";
+import { quoteTickets, ticketPlanForLocale, type TicketPlan, type TicketPricing, type TicketSelection } from "@/lib/ticket-pricing";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -60,6 +61,7 @@ import { useLocale } from "next-intl";
 import { formatRating } from "@/lib/utils";
 import { TripPrice } from "@/components/trip-price";
 interface BookingFormProps {
+  ticketPricing: TicketPricing | null;
   partyPrices: number[];
   manualQuote: boolean;
   confirmation: boolean;
@@ -76,6 +78,7 @@ interface BookingFormProps {
 }
 
 const BookingForm = ({
+  ticketPricing,
   partyPrices,
   manualQuote,
   confirmation,
@@ -92,6 +95,7 @@ const BookingForm = ({
 }: BookingFormProps) => {
   const t = useTranslations("TripDetailsPage.bookingForm");
   const locale = useLocale();
+  const ticketPlan = ticketPlanForLocale(ticketPricing, locale);
   const quoteOnly = privateToursEnabled && manualQuote;
   const tierPrices = privateToursEnabled ? partyPrices : [];
   const minimumTierPrice = tierPrices.length ? Math.min(...tierPrices) / 100 : undefined;
@@ -111,7 +115,7 @@ const BookingForm = ({
       <CardContent className="space-y-0 p-0">
         {/* <Button onClick={() => testMutate()}>Test Email</Button> */}
         {/* Price Header Section */}
-        {!quoteOnly && <div className="px-6 pb-4 pt-6">
+        {!quoteOnly && !ticketPlan && <div className="px-6 pb-4 pt-6">
           <div className="mb-1 text-lg text-gray-500">{t("priceFrom")}</div>
           <div className="space-y-2">
             <div className="space-y-3">
@@ -181,6 +185,7 @@ const BookingForm = ({
         {/* Action Buttons */}
         <div className="space-y-3 px-6">
           {!(privateToursEnabled && manualQuote) && <BookingSubmitDialog
+            ticketPlan={ticketPlan}
             partyPrices={privateToursEnabled ? partyPrices : []}
             confirmation={confirmation}
             mappedDays={mappedDays}
@@ -288,6 +293,7 @@ const BookingForm = ({
 };
 
 interface BookingSubmitDialog {
+  ticketPlan?: TicketPlan;
   partyPrices: number[];
   confirmation: boolean;
   mappedDays: number[];
@@ -301,6 +307,7 @@ interface BookingSubmitDialog {
 }
 
 const BookingSubmitDialog = ({
+  ticketPlan,
   partyPrices,
   confirmation,
   mappedDays,
@@ -316,6 +323,10 @@ const BookingSubmitDialog = ({
 
   const [open, setOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [ticketSelection, setTicketSelection] = useState<TicketSelection>({});
+  const ticketQuote = ticketPlan ? quoteTickets(ticketPlan, ticketSelection, locale) : null;
+  const ticketMoney = new Intl.NumberFormat(locale, { style: "currency", currency: ticketPlan?.currency ?? "USD" });
+  const invalidTickets = ({ ru: "Выберите доступное количество билетов.", de: "Wählen Sie eine verfügbare Ticketanzahl.", en: "Select an available number of tickets." } as Record<string, string>)[locale] ?? "Select an available number of tickets.";
 
   const { toast } = useToast();
 
@@ -347,6 +358,7 @@ const BookingSubmitDialog = ({
         email: "",
         date: undefined,
       });
+      setTicketSelection({});
       setOpen(false);
     },
     onError: ({ message }) => {
@@ -408,7 +420,7 @@ const BookingSubmitDialog = ({
   };
 
   function onSubmit(data: TripBookingFormValues) {
-    if (isPending) return;
+    if (isPending || (ticketPlan && !ticketQuote)) return;
 
     if (!isSignedIn && !data.email) {
       form.setError("email", {
@@ -424,6 +436,14 @@ const BookingSubmitDialog = ({
       tripId,
       email: data.email || "",
       attribution: serializeAttribution(),
+      ...(ticketQuote ? {
+        ticketSelection,
+        expectedTicketTotal: { currency: ticketQuote.currency, cents: ticketQuote.totalPriceInCents },
+        pricingLocale: locale as "ru" | "en" | "de",
+        adultsCount: ticketQuote.people,
+        childrenCount: 0,
+        infantsCount: 0,
+      } : {}),
     });
   }
 
@@ -624,7 +644,19 @@ const BookingSubmitDialog = ({
               <Label className="mb-2 block text-sm font-medium">
                 {t("travelersCount")}
               </Label>
-              <Card className="space-y-3 p-3">
+              {ticketPlan ? (
+                <Card className="space-y-3 p-3">
+                  {ticketPlan.categories.map((category) => {
+                    const label = category.labels[locale as keyof typeof category.labels] ?? category.labels.en ?? category.labels.ru;
+                    return (
+                      <label key={category.id} className="flex items-center justify-between gap-3">
+                        <span>{label} <span className="text-sm text-muted-foreground">({category.minAge}{category.maxAge === null ? "+" : `–${category.maxAge}`})</span></span>
+                        <Input className="w-20" type="number" min={0} max={50} step={1} value={ticketSelection[category.id] ?? 0} onChange={(event) => setTicketSelection({ ...ticketSelection, [category.id]: Number(event.target.value) })} />
+                      </label>
+                    );
+                  })}
+                </Card>
+              ) : <Card className="space-y-3 p-3">
                 <FormField
                   control={form.control}
                   name="adultsCount"
@@ -803,10 +835,22 @@ const BookingSubmitDialog = ({
                     )}
                   />
                 )}
-              </Card>
+              </Card>}
             </div>
 
-            <Card className="space-y-2 p-3">
+            {ticketPlan ? (
+              <Card className="space-y-2 p-3" aria-live="polite">
+                {ticketQuote ? <>
+                  {ticketQuote.items.map((item) => (
+                    <div key={item.id} className="flex justify-between gap-3">
+                      <span>{item.label} ({item.quantity}) × {ticketMoney.format(item.unitPriceInCents / 100)}</span>
+                      <span>{ticketMoney.format(item.subtotalInCents / 100)}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between border-t pt-2 font-bold"><span>{t("total")}</span><span>{ticketMoney.format(ticketQuote.totalPriceInCents / 100)} · {ticketQuote.currency}</span></div>
+                </> : <p>{invalidTickets}</p>}
+              </Card>
+            ) : <Card className="space-y-2 p-3">
               <div className="space-y-1 text-sm">
                 {adults > 0 && (
                   <div className="flex items-center justify-between">
@@ -850,12 +894,12 @@ const BookingSubmitDialog = ({
                   {totalPrice}
                 </span>
               </div>
-            </Card>
+            </Card>}
 
             <DialogFooter>
               <Button
                 id={`book-trip-inside-dialog-id-${tripId}`}
-                disabled={isPending}
+                disabled={isPending || (!!ticketPlan && !ticketQuote)}
                 type="submit"
                 className="w-full"
               >

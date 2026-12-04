@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ticketSelectionSchema } from "@/lib/ticket-pricing";
 
 
 const tripBookingFields = {
@@ -25,6 +26,9 @@ const tripBookingFields = {
   hotelNameAddress: z.string().optional(),
   roomNumberOrSpecialRequests: z.string().optional(),
   attribution: z.string().max(10000).optional(),
+  ticketSelection: ticketSelectionSchema.optional(),
+  pricingLocale: z.enum(["en", "ru", "de", "tr"]).optional(),
+  expectedTicketTotal: z.object({ currency: z.enum(["USD", "EUR"]), cents: z.number().int().nonnegative() }).optional(),
 };
 
 const bookingDateSchema = z

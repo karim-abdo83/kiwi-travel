@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { Link } from "@/i18n/routing";
 import { privateTourLabels, privateToursEnabled, tourSearchLabels } from "@/lib/private-tours";
+import { normalizeTourSearch, parseTourSearch, searchDisplayName, type TourSearchFormat } from "@/lib/tour-search";
 import { localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { ChevronsUpDown, Search, Sliders, MapPin, Plane } from "lucide-react";
@@ -78,6 +79,25 @@ function CompactSearch() {
   const t = useTranslations("HomePage.hero");
   const locale = useLocale();
   const labels = tourSearchLabels(locale);
+  const [format, setFormat] = useState<TourSearchFormat>("all");
+  const [query, setQuery] = useState("");
+  const debouncedQuery = useDebounce(query.trim(), 250);
+  const { data: suggestions = [] } = api.trip.searchSuggestions.useQuery(
+    { search: debouncedQuery, format },
+    { enabled: debouncedQuery.length >= 2 && debouncedQuery === query.trim() },
+  );
+  const searchText = parseTourSearch(debouncedQuery, format).text;
+  const locations = new Map<string, string>();
+  if (searchText) {
+    for (const trip of suggestions) {
+      if (Object.values(trip.country).some((name) => name && normalizeTourSearch(name).includes(searchText))) {
+        locations.set(`/destinations/country/${trip.countrySlug}`, searchDisplayName(locale, trip.country));
+      }
+      if ([...Object.values(trip.city), trip.citySlug].some((name) => name && normalizeTourSearch(name).includes(searchText))) {
+        locations.set(`/destinations/${trip.citySlug}`, searchDisplayName(locale, trip.city));
+      }
+    }
+  }
   const formats = [
     ["all", labels.all],
     ["group", labels.group],
@@ -89,7 +109,7 @@ function CompactSearch() {
         <legend className="sr-only">{labels.format}</legend>
         {formats.map(([value, label]) => (
           <label key={value} className="cursor-pointer">
-            <input type="radio" name="format" value={value} defaultChecked={value === "all"} className="peer sr-only" />
+            <input type="radio" name="format" value={value} checked={format === value} onChange={() => setFormat(value)} className="peer sr-only" />
             <span className="flex min-h-10 items-center rounded-full border px-3 py-1.5 text-sm font-medium text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
               {label}
             </span>
@@ -97,9 +117,28 @@ function CompactSearch() {
         ))}
       </fieldset>
       <div className="flex gap-2">
-        <input name="search" aria-label={labels.placeholder} placeholder={labels.placeholder} className="min-w-0 flex-1 rounded-md border bg-background px-3 text-foreground" />
+        <input name="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" aria-label={labels.placeholder} placeholder={labels.placeholder} className="min-w-0 flex-1 rounded-md border bg-background px-3 text-foreground" />
         <Button type="submit"><Search className="size-4" />{t("search")}</Button>
       </div>
+      {debouncedQuery === query.trim() && suggestions.length > 0 && (
+        <ul className="max-h-48 overflow-auto rounded-md border bg-background text-foreground">
+          {[...locations].map(([href, name]) => (
+            <li key={href}>
+              <Link className="block px-3 py-2 font-medium hover:bg-muted" href={href}>{name}</Link>
+            </li>
+          ))}
+          {suggestions.map((trip) => (
+            <li key={trip.id}>
+              <Link className="block px-3 py-2 hover:bg-muted" href={`/trips/${trip.slug}`}>
+                <span className="block font-medium">{searchDisplayName(locale, trip.title)}</span>
+                <span className="text-sm text-muted-foreground">
+                  {searchDisplayName(locale, trip.country)}, {searchDisplayName(locale, trip.city)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }

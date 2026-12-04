@@ -4,6 +4,7 @@ import { destination } from "./destination";
 import { days, tripBadges } from "@/validators/trip-schema";
 import { tripBooking } from "./trip-booking";
 import { review } from "./review";
+import type { TicketPricing } from "@/lib/ticket-pricing";
 
 export const trip = pgTable("trips", (c) => ({
   id: c.integer("id").primaryKey().generatedByDefaultAsIdentity(),
@@ -49,6 +50,7 @@ export const trip = pgTable("trips", (c) => ({
   featuredOnHomepage: c.boolean("featured_on_homepage").notNull().default(false),
   partyPricesInCents: c.integer("party_prices_in_cents").array().notNull().default(sql`'{}'`),
   manualQuote: c.boolean("manual_quote").notNull().default(false),
+  ticketPricing: c.jsonb("ticket_pricing").$type<TicketPricing>(),
   badge: c.text("badge", { enum: tripBadges }),
   isConfirmationRequired: c
     .boolean("is_confirmation_required")
