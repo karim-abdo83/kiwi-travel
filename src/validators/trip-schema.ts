@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ticketPricingSchema } from "@/lib/ticket-pricing";
 
 export const days = [
   "Sunday",
@@ -73,6 +74,7 @@ export const tripFormSchema = z.object({
   featuredOnHomepage: z.boolean().optional(),
   partyPricesInCents: z.array(z.number().int().positive().max(1_000_000)).max(10).optional(),
   manualQuote: z.boolean().optional(),
+  ticketPricing: ticketPricingSchema.nullable().optional(),
   badge: z.enum(tripBadges).nullable().default(null),
   isConfirmationRequired: z.boolean().default(false),
   destinationId: z
