@@ -1,7 +1,7 @@
 export type TourSearchFormat = "all" | "group" | "private-vip";
 
 export function normalizeTourSearch(value: string) {
-  return value.toLowerCase().replace(/[\s‐‑‒–—−-]+/gu, "");
+  return value.replaceAll("İ", "i").toLowerCase().replace(/[\s‐‑‒–—−-]+/gu, "");
 }
 
 export function parseTourSearch(query: string, selected: TourSearchFormat = "all") {

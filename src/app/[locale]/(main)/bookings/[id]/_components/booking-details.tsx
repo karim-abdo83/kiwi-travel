@@ -208,11 +208,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
                   <span className="font-bold">
                     {savedTickets && savedMoney
                       ? savedMoney.format(savedTickets.totalPriceInCents / 100)
-                      : `$${Math.floor(
-                      (data.trip.adultTripPriceInCents * data.adultsCount) / 100,
-                    ) + Math.floor(
-                      (data.trip.childTripPriceInCents * data.childrenCount) / 100,
-                    )}`}
+                      : `$${((data.totalPriceInCents ?? (data.adultPriceInCents * adults + data.childPriceInCents * children)) / 100).toFixed(2)}`}
                   </span>
                 </div>
                 <Separator />
