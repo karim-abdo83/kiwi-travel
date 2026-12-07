@@ -2,7 +2,8 @@ import { TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { mainImage } from "@/lib/utils";
 import { getCountrySlug } from "@/lib/country-slug";
 import { privateToursEnabled } from "@/lib/private-tours";
-import { tourSearchConditions } from "@/server/api/tour-search-conditions";
+import { matchesTourSearch, tourSearchConditions } from "@/server/api/tour-search-conditions";
+import { parseTourSearch } from "@/lib/tour-search";
 import {
   adminProcedure,
   createTRPCRouter,
@@ -439,21 +440,40 @@ export const tripRouter = createTRPCRouter({
   searchSuggestions: publicProcedure
     .input(tripSearchFormSchema.pick({ search: true, format: true }))
     .query(async ({ ctx, input }) => {
-      if (!input.search || input.search.trim().length < 2) return [];
-      return ctx.db.select({
+      if (!input.search || input.search.trim().length < 2) return { locations: [], tours: [] };
+      const { text, format } = parseTourSearch(input.search, input.format);
+      if (!text) return { locations: [], tours: [] };
+      const countryNames = { en: country.nameEn, ru: country.nameRu, de: country.nameDe, tr: country.nameTr };
+      const cityNames = { en: destination.nameEn, ru: destination.nameRu, de: destination.nameDe, tr: destination.nameTr };
+      // Look up places directly so the tour limit and availability cannot hide them.
+      const countries = format === "all" ? ctx.db.select(countryNames).from(country)
+        .where(matchesTourSearch(text, Object.values(countryNames)))
+        .orderBy(country.id).limit(8) : [];
+      const cities = format === "all" ? ctx.db.select({ slug: destination.slug, names: cityNames })
+        .from(destination).innerJoin(country, eq(destination.countryId, country.id))
+        .where(matchesTourSearch(text, [...Object.values(cityNames), destination.slug, ...Object.values(countryNames)]))
+        .orderBy(destination.id).limit(8) : [];
+      const tours = ctx.db.select({
         id: trip.id, slug: trip.slug,
         title: { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr },
-        city: { en: destination.nameEn, ru: destination.nameRu, de: destination.nameDe, tr: destination.nameTr },
-        citySlug: destination.slug,
-        country: { en: country.nameEn, ru: country.nameRu, de: country.nameDe, tr: country.nameTr },
+        city: cityNames,
+        country: countryNames,
       }).from(trip)
         .innerJoin(destination, eq(trip.destinationId, destination.id))
         .innerJoin(country, eq(destination.countryId, country.id))
         .where(tourSearchConditions(input.search, input.format))
-        .orderBy(trip.id).limit(8)
-        .then((rows) => rows.map((row) => ({ ...row, countrySlug: getCountrySlug({
-          nameEn: row.country.en, nameRu: row.country.ru, nameTr: row.country.tr, nameDe: row.country.de,
-        }) })));
+        .orderBy(trip.id).limit(8);
+      const [countryMatches, cityMatches, tourMatches] = await Promise.all([countries, cities, tours]);
+      return {
+        locations: [
+          ...countryMatches.map((names) => ({
+            href: `/destinations/country/${getCountrySlug({ nameEn: names.en, nameRu: names.ru, nameTr: names.tr, nameDe: names.de })}`,
+            names,
+          })),
+          ...cityMatches.map(({ slug, names }) => ({ href: `/destinations/${slug}`, names })),
+        ],
+        tours: tourMatches,
+      };
     }),
   listPrivateTours: publicProcedure
     .input(z.object({ locale: z.enum(["en", "ru", "de", "tr"]), featured: z.boolean() }))

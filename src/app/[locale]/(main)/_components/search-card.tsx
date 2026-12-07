@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { Link } from "@/i18n/routing";
 import { privateTourLabels, privateToursEnabled, tourSearchLabels } from "@/lib/private-tours";
-import { normalizeTourSearch, parseTourSearch, searchDisplayName, type TourSearchFormat } from "@/lib/tour-search";
+import { searchDisplayName, type TourSearchFormat } from "@/lib/tour-search";
 import { localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { ChevronsUpDown, Search, Sliders, MapPin, Plane } from "lucide-react";
@@ -82,25 +82,14 @@ function CompactSearch() {
   const [format, setFormat] = useState<TourSearchFormat>("all");
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebounce(query.trim(), 250);
-  const { data: suggestions = [] } = api.trip.searchSuggestions.useQuery(
+  const { data } = api.trip.searchSuggestions.useQuery(
     { search: debouncedQuery, format },
     { enabled: debouncedQuery.length >= 2 && debouncedQuery === query.trim() },
   );
-  const searchText = parseTourSearch(debouncedQuery, format).text;
-  const locations = new Map<string, string>();
-  if (searchText) {
-    for (const trip of suggestions) {
-      if (Object.values(trip.country).some((name) => name && normalizeTourSearch(name).includes(searchText))) {
-        locations.set(`/destinations/country/${trip.countrySlug}`, searchDisplayName(locale, trip.country));
-      }
-      if ([...Object.values(trip.city), trip.citySlug].some((name) => name && normalizeTourSearch(name).includes(searchText))) {
-        locations.set(`/destinations/${trip.citySlug}`, searchDisplayName(locale, trip.city));
-      }
-    }
-  }
+  const { locations = [], tours = [] } = data ?? {};
   const formats = [
-    ["all", labels.all],
-    ["group", labels.group],
+    ["all", locale === "en" ? "All Excursions" : locale === "de" ? "Alle Ausflüge" : labels.all],
+    ["group", locale === "en" ? "Group Tours" : labels.group],
     ["private-vip", privateTourLabels(locale).privateTours],
   ] as const;
   return (
@@ -120,14 +109,14 @@ function CompactSearch() {
         <input name="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" aria-label={labels.placeholder} placeholder={labels.placeholder} className="min-w-0 flex-1 rounded-md border bg-background px-3 text-foreground" />
         <Button type="submit"><Search className="size-4" />{t("search")}</Button>
       </div>
-      {debouncedQuery === query.trim() && suggestions.length > 0 && (
+      {debouncedQuery === query.trim() && (locations.length > 0 || tours.length > 0) && (
         <ul className="max-h-48 overflow-auto rounded-md border bg-background text-foreground">
-          {[...locations].map(([href, name]) => (
+          {locations.map(({ href, names }) => (
             <li key={href}>
-              <Link className="block px-3 py-2 font-medium hover:bg-muted" href={href}>{name}</Link>
+              <Link className="block px-3 py-2 font-medium hover:bg-muted" href={href}>{searchDisplayName(locale, names)}</Link>
             </li>
           ))}
-          {suggestions.map((trip) => (
+          {tours.map((trip) => (
             <li key={trip.id}>
               <Link className="block px-3 py-2 hover:bg-muted" href={`/trips/${trip.slug}`}>
                 <span className="block font-medium">{searchDisplayName(locale, trip.title)}</span>
