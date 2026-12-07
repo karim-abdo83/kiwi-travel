@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-const price = z.number().min(0.01).max(10_000).refine(
+const price = z.number({ invalid_type_error: "Enter a valid price" })
+  .min(0.01, "Enter a price of at least 0.01")
+  .max(10_000, "Enter a price of at most 10,000").refine(
   (value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001,
   "Use up to two decimal places",
 );
@@ -20,7 +22,10 @@ const category = z.object({
     z.object({ kind: z.literal("free") }),
     z.object({ kind: z.literal("tiered"), prices: z.array(price).min(1).max(50) }),
   ]),
-}).refine((value) => value.maxAge === null || value.maxAge >= value.minAge, "Maximum age must be at least the minimum age");
+}).refine((value) => value.maxAge === null || value.maxAge >= value.minAge, {
+  path: ["maxAge"],
+  message: "Maximum age must be at least the minimum age",
+});
 
 const plan = z.object({
   currency: z.enum(["USD", "EUR"]),
@@ -28,9 +33,25 @@ const plan = z.object({
   categories: z.array(category).min(1).max(12),
 }).refine((value) => new Set(value.categories.map((item) => item.id)).size === value.categories.length, "Ticket categories must have distinct IDs");
 
+function planWithNames(languages: readonly ("ru" | "en" | "de")[]) {
+  return plan.superRefine(({ categories }, ctx) => {
+    categories.forEach(({ labels }, index) => {
+      for (const language of languages) {
+        if (!labels[language]) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["categories", index, "labels", language],
+            message: "Enter a category name",
+          });
+        }
+      }
+    });
+  });
+}
+
 export const ticketPricingSchema = z.object({
-  ru: plan.refine((value) => value.categories.every((item) => item.labels.ru), "Enter a Russian name for each ticket category").optional(),
-  enDe: plan.refine((value) => value.categories.every((item) => item.labels.en && item.labels.de), "Enter English and German names for each ticket category").optional(),
+  ru: planWithNames(["ru"]).optional(),
+  enDe: planWithNames(["en", "de"]).optional(),
 });
 export const ticketSelectionSchema = z.record(z.string().uuid(), z.number().int().min(0).max(50));
 export type TicketPricing = z.infer<typeof ticketPricingSchema>;

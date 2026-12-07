@@ -35,6 +35,7 @@ import {
   tripBadges,
   tripFormSchema,
   validateTripPrices,
+  maxPartyPriceTiers,
 } from "@/validators/trip-schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
@@ -54,6 +55,24 @@ const clientFormSchema = tripFormSchema
   .superRefine(validateTripPrices);
 
 type TripFormValues = z.infer<typeof clientFormSchema>;
+
+function describeSaveIssue({ path, message }: z.ZodIssue) {
+  const [field, indexOrPlan, section, categoryIndex, detail, rateField, tier] = path;
+  if (field === "partyPricesInCents") {
+    const size = typeof indexOrPlan === "number" ? `, group size ${indexOrPlan + 1}` : "";
+    return `USD party pricing${size} — ${message}`;
+  }
+  if (field === "ticketPricing") {
+    const language = indexOrPlan === "ru" ? "Русский" : "English / Deutsch";
+    const category = typeof categoryIndex === "number" ? `, category ${categoryIndex + 1}` : "";
+    const name = detail === "labels" && typeof rateField === "string" ? `, ${rateField.toUpperCase()} name` : "";
+    const size = typeof tier === "number" ? `, group size ${tier + 1}` : "";
+    const capacity = section === "capacity" ? ", maximum counted travelers" : "";
+    return `Ticket pricing (${language}${category}${name}${size}${capacity}) — ${message}`;
+  }
+  const label = String(field ?? "Trip").replace(/([a-z])([A-Z])/g, "$1 $2");
+  return `${label[0]!.toUpperCase()}${label.slice(1)} — ${message}`;
+}
 
 interface TripFormProps {
   id?: number;
@@ -78,6 +97,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
   const { mutate: create } = api.trip.adminCreate.useMutation(mutationResponse);
   const { mutate: update } = api.trip.adminUpdate.useMutation(mutationResponse);
 
+  const [saveIssues, setSaveIssues] = useState<string[]>([]);
   const [currentUploadingFileIndex, setCurrentUploadingFileIndex] = useState(0);
   const [filesWithProgress, setFilesWithProgress] = useState<
     FileWithProgress[]
@@ -264,6 +284,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
   };
 
   const handleSubmit = async (value: TripFormValues) => {
+    setSaveIssues([]);
     try {
       // Ensure slug is properly formatted
       const formattedValue = {
@@ -311,7 +332,10 @@ export function TripForm({ initialData, id }: TripFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
+      <form onSubmit={form.handleSubmit(handleSubmit, () => {
+        const result = clientFormSchema.safeParse(form.getValues());
+        setSaveIssues(result.success ? [] : result.error.issues.map(describeSaveIssue));
+      })} className="space-y-8">
         {/* Slug */}
         <FormField
           control={form.control}
@@ -1130,21 +1154,20 @@ export function TripForm({ initialData, id }: TripFormProps) {
                     placeholder="7500, 4000, 3000, 2500"
                     onChange={(event) => {
                       const value = event.target.value.trim();
-                      field.onChange(value ? value.split(",").map(Number) : []);
+                      field.onChange(value ? value.split(",").map((entry) => entry.trim() ? Number(entry) : NaN) : []);
                     }}
                     onBlur={field.onBlur}
                   />
                 </FormControl>
-                <FormDescription>Enter one price for each party size, starting at one. Leave blank for standard prices.</FormDescription>
+                <FormDescription>Enter up to {maxPartyPriceTiers} prices, one per party size starting at one. Leave blank for standard prices.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
 
-          <FormField control={form.control} name="ticketPricing" render={({ field, fieldState }) => (
+          <FormField control={form.control} name="ticketPricing" render={({ field }) => (
             <FormItem>
               <TicketPricingEditor value={field.value} onChange={field.onChange} />
-              {fieldState.error && <p role="alert" className="text-sm text-destructive">Check the ticket names, ages, prices, and capacity before saving.</p>}
             </FormItem>
           )} />
 
@@ -1204,6 +1227,14 @@ export function TripForm({ initialData, id }: TripFormProps) {
           />
         </div>
 
+        {saveIssues.length > 0 && (
+          <div role="alert" className="space-y-1 text-sm text-destructive">
+            <p className="font-medium">Fix these fields to save the trip:</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {saveIssues.map((issue, index) => <li key={index}>{issue}</li>)}
+            </ul>
+          </div>
+        )}
         <Button type="submit" className="w-full md:w-auto">
           Save Trip
         </Button>

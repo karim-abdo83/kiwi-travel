@@ -20,6 +20,8 @@ export const tripBadges = [
   "Wow Price",
 ] as const;
 
+export const maxPartyPriceTiers = 12;
+
 export function validateTripPrices(
   values: { adultPrice: number; originalPrice?: number },
   ctx: z.RefinementCtx,
@@ -72,7 +74,12 @@ export const tripFormSchema = z.object({
   serviceFormat: z.enum(["group", "private"]).nullable().optional(),
   isVip: z.boolean().optional(),
   featuredOnHomepage: z.boolean().optional(),
-  partyPricesInCents: z.array(z.number().int().positive().max(1_000_000)).max(10).optional(),
+  partyPricesInCents: z.array(
+    z.number({ invalid_type_error: "Enter a price in whole USD cents" })
+      .int("Enter a price in whole USD cents")
+      .positive("Enter a price greater than zero")
+      .max(1_000_000, "Enter a price of at most 1,000,000 USD cents"),
+  ).max(maxPartyPriceTiers, `Enter at most ${maxPartyPriceTiers} USD party prices`).optional(),
   manualQuote: z.boolean().optional(),
   ticketPricing: ticketPricingSchema.nullable().optional(),
   badge: z.enum(tripBadges).nullable().default(null),
