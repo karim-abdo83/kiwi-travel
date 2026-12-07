@@ -1,5 +1,7 @@
 import { Link } from "@/i18n/routing";
 import { localeAttributeFactory } from "@/lib/utils";
+import { privateToursEnabled } from "@/lib/private-tours";
+import { filteredTourSearchFormat } from "@/lib/tour-search";
 import { api } from "@/trpc/server";
 import { PageParams } from "@/types/page-params";
 import { ChevronRight } from "lucide-react";
@@ -77,12 +79,14 @@ export async function generateMetadata({
 
 export default async function DestinationTripsPage({
   params,
-}: PageParams<{ slug: string }>) {
+  searchParams,
+}: PageParams<{ slug: string }> & { searchParams: Promise<{ format?: string | string[] }> }) {
   const { slug } = await params;
   const locale = await getLocale();
   const localeAttribute = localeAttributeFactory(locale);
 
-  const destination = await api.trip.listByDestination(slug);
+  const format = privateToursEnabled ? filteredTourSearchFormat((await searchParams).format) : undefined;
+  const destination = await api.trip.listByDestination(format ? { slug, format } : slug);
   if (!destination) return notFound();
 
   const t = await getTranslations("DestinationTripsPage");
@@ -98,6 +102,7 @@ export default async function DestinationTripsPage({
     : undefined;
   const seasonChips = seasonNotice
     ? (seo?.season?.chips ?? []).flatMap((chip) => {
+        if (format && !destination.trips.some((trip) => trip.slug === chip.slug)) return [];
         const label = pickLocale(chip.label, locale);
         return label ? [{ slug: chip.slug, label }] : [];
       })

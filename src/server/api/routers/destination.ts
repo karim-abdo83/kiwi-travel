@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { adminProcedure, createTRPCRouter, publicProcedure } from "../trpc";
 import { country, destination, trip } from "@/server/db/schema";
-import { asc, count, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { destinationFormSchema } from "@/validators/destination-schema";
+import { destinationHasTours } from "@/server/api/tour-search-conditions";
 
 export const destinationRouter = createTRPCRouter({
   // slugMigration: adminProcedure.mutation(async ({ ctx }) => {
@@ -85,15 +86,18 @@ export const destinationRouter = createTRPCRouter({
         isFeaturedOnly: z.boolean().nullish(),
         limit: z.number().int().nullish(),
         minAsLimit: z.boolean().nullish(),
+        format: z.enum(["group", "private-vip"]).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const eligible = input.format ? await ctx.db.select({ id: destination.id })
+        .from(destination).where(destinationHasTours(input.format)) : undefined;
       const data = await ctx.db.query.destination.findMany({
-        where: input.isFeaturedOnly
-          ? ({ isFeatured }, { eq }) => eq(isFeatured, true)
+        where: and(input.isFeaturedOnly
+          ? eq(destination.isFeatured, true)
           : input.isPopularOnly
-            ? ({ isPopular }, { eq }) => eq(isPopular, true)
-            : undefined,
+            ? eq(destination.isPopular, true)
+            : undefined, eligible ? inArray(destination.id, eligible.map(({ id }) => id)) : undefined),
         orderBy: input.limit ? sql`random()` : undefined,
         limit: input.limit ?? undefined,
       });

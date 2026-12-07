@@ -1,4 +1,13 @@
 export type TourSearchFormat = "all" | "group" | "private-vip";
+export type FilteredTourSearchFormat = Exclude<TourSearchFormat, "all">;
+
+export function filteredTourSearchFormat(value: unknown): FilteredTourSearchFormat | undefined {
+  return value === "group" || value === "private-vip" ? value : undefined;
+}
+
+export function tourSearchLocationHref(path: string, format?: FilteredTourSearchFormat) {
+  return format ? `${path}?format=${format}` : path;
+}
 
 export function normalizeTourSearch(value: string) {
   return value.replaceAll("İ", "i").toLowerCase().replace(/[\s‐‑‒–—−-]+/gu, "");

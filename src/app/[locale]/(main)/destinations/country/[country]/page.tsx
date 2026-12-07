@@ -5,6 +5,8 @@ import { api } from "@/trpc/server";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { findCountryBySlug, getCountrySeoKey } from "@/lib/country-slug";
 import { localeAttributeFactory } from "@/lib/utils";
+import { privateToursEnabled } from "@/lib/private-tours";
+import { filteredTourSearchFormat, tourSearchLocationHref } from "@/lib/tour-search";
 import { Link, routing } from "@/i18n/routing";
 import { availableLocales, buildAlternates } from "@/lib/seo/alternates";
 import { cleanSchema, generateListSchema } from "../../../lib/seo/schemas";
@@ -77,15 +79,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function CountryDestinationsPage({ params }: Props) {
+export default async function CountryDestinationsPage({ params, searchParams }: Props & {
+  searchParams: Promise<{ format?: string | string[] }>;
+}) {
   const { locale, country: countrySlug } = await params;
   setRequestLocale(locale);
 
   const localeAttribute = localeAttributeFactory(locale);
   const t = await getTranslations({ locale, namespace: "DestinationsPage" });
-  const [countries, destinations] = await Promise.all([
+  const format = privateToursEnabled ? filteredTourSearchFormat((await searchParams).format) : undefined;
+  const [countries, destinations, eligibleDestinations] = await Promise.all([
     api.country.list(),
     api.destination.list({}),
+    format ? api.destination.list({ format }) : undefined,
   ]);
   const selectedCountry = findCountryBySlug(countries, countrySlug);
   if (!selectedCountry) {
@@ -93,7 +99,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
   }
   const seoKey = getCountrySeoKey(selectedCountry);
 
-  const filteredDestinations = destinations.filter(
+  const filteredDestinations = (eligibleDestinations ?? destinations).filter(
     (d) => d.countryId === selectedCountry.id,
   );
 
@@ -189,7 +195,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     // Enlaces dinámicos e internacionalizados
     cairoLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/cairo-day-tours"
+        href={tourSearchLocationHref("/destinations/cairo-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -197,7 +203,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     gizaLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/cairo-day-tours"
+        href={tourSearchLocationHref("/destinations/cairo-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -205,7 +211,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     hurghadaLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/hurghada-day-tours"
+        href={tourSearchLocationHref("/destinations/hurghada-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -213,7 +219,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     redSeaLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/hurghada-day-tours"
+        href={tourSearchLocationHref("/destinations/hurghada-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -221,7 +227,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     sharmLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/sharm-el-sheikh-day-tours"
+        href={tourSearchLocationHref("/destinations/sharm-el-sheikh-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -229,7 +235,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     marsaLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/marsa-alam-day-tours"
+        href={tourSearchLocationHref("/destinations/marsa-alam-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -237,7 +243,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     antalyaLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/antalya-day-tours"
+        href={tourSearchLocationHref("/destinations/antalya-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -245,7 +251,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     belekLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/belek-day-tours"
+        href={tourSearchLocationHref("/destinations/belek-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -253,7 +259,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     kemerLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/kemer-day-tours"
+        href={tourSearchLocationHref("/destinations/kemer-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -261,7 +267,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
     ),
     alanyaLink: (chunks: React.ReactNode) => (
       <Link
-        href="/destinations/alanya-day-tours"
+        href={tourSearchLocationHref("/destinations/alanya-day-tours", format)}
         className="mx-1 font-semibold text-primary hover:underline"
       >
         {chunks}
@@ -299,7 +305,7 @@ export default async function CountryDestinationsPage({ params }: Props) {
             return (
               <Link
                 key={destination.slug}
-                href={`/destinations/${destination.slug}`}
+                href={tourSearchLocationHref(`/destinations/${destination.slug}`, format)}
                 className="group"
               >
                 <article
