@@ -431,6 +431,8 @@ export const tripRouter = createTRPCRouter({
               manualQuote: item.manualQuote,
               partyPricesInCents: item.partyPricesInCents,
               ticketPricing: item.ticketPricing,
+              adultTripPriceInCents: item.priceInCents,
+              englishAdultTripPriceInCents: item.englishPriceInCents,
               slug: item.slug,
               titleEn: item.titleEn,
               titleRu: item.titleRu,
@@ -513,7 +515,10 @@ export const tripRouter = createTRPCRouter({
       return ctx.db
         .select({ id: trip.id, slug: trip.slug, title, city, countryName,
           cityId: destination.id, countryId: country.id, assets: trip.assetsUrls,
-          duration: trip.duration, confirmation: trip.isConfirmationRequired, ...cardPricingColumns })
+          duration: trip.duration, confirmation: trip.isConfirmationRequired,
+          adultTripPriceInCents: trip.adultTripPriceInCents,
+          englishAdultTripPriceInCents: trip.englishAdultTripPriceInCents,
+          ...cardPricingColumns })
         .from(trip)
         .innerJoin(destination, eq(trip.destinationId, destination.id))
         .innerJoin(country, eq(destination.countryId, country.id))
@@ -562,6 +567,8 @@ export const tripRouter = createTRPCRouter({
               manualQuote: item.manualQuote,
               partyPricesInCents: item.partyPricesInCents,
               ticketPricing: item.ticketPricing,
+              adultTripPriceInCents: item.adultTripPriceInCents,
+              englishAdultTripPriceInCents: item.englishAdultTripPriceInCents,
               slug: item.slug,
               titleEn: item.titleEn,
               titleRu: item.titleRu,

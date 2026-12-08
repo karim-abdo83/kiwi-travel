@@ -1,3 +1,4 @@
+import { groupCardPrice } from "@/lib/group-card-price";
 import { germanTripPage } from "@/lib/seo/german-content";
 import { AssetGallery } from "@/components/asset-gallery";
 import { TripCardBadge } from "@/components/trip-card-badge";
@@ -191,6 +192,7 @@ export default async function TripDetailsPage({
       ? null
       : trip.originalAdultTripPriceInCents / 100;
   const childPrice = trip.childTripPriceInCents / 100;
+  const groupStartingPrice = groupCardPrice(trip, locale);
 
   const amenities = [
     { title: "transfer", icon: Car },
@@ -533,6 +535,7 @@ export default async function TripDetailsPage({
                 availableDays={trip.availableDays}
                 tripId={trip.id}
                 adultPrice={adultPrice}
+                groupStartingPrice={groupStartingPrice}
                 partyPrices={trip.partyPricesInCents}
                 ticketPricing={trip.ticketPricing}
                 manualQuote={trip.manualQuote}
@@ -616,6 +619,7 @@ export default async function TripDetailsPage({
               availableDays={trip.availableDays}
               tripId={trip.id}
               adultPrice={adultPrice}
+              groupStartingPrice={groupStartingPrice}
               partyPrices={trip.partyPricesInCents}
               ticketPricing={trip.ticketPricing}
               manualQuote={trip.manualQuote}

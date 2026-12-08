@@ -60,6 +60,7 @@ import { useForm } from "react-hook-form";
 import { useLocale } from "next-intl";
 import { formatRating } from "@/lib/utils";
 import { TripPrice } from "@/components/trip-price";
+import { groupCardPriceLabel, type groupCardPrice } from "@/lib/group-card-price";
 interface BookingFormProps {
   ticketPricing: TicketPricing | null;
   partyPrices: number[];
@@ -71,6 +72,7 @@ interface BookingFormProps {
   reviewsCount: number;
   reviewsValue: number;
   adultPrice: number;
+  groupStartingPrice: ReturnType<typeof groupCardPrice>;
   originalPrice?: number | null;
   childAge: string;
   infantAge: string;
@@ -88,6 +90,7 @@ const BookingForm = ({
   reviewsCount,
   reviewsValue,
   adultPrice,
+  groupStartingPrice,
   originalPrice,
   childPrice,
   childAge,
@@ -115,23 +118,27 @@ const BookingForm = ({
       <CardContent className="space-y-0 p-0">
         {/* <Button onClick={() => testMutate()}>Test Email</Button> */}
         {/* Price Header Section */}
-        {!quoteOnly && !ticketPlan && <div className="px-6 pb-4 pt-6">
-          <div className="mb-1 text-lg text-gray-500">{t("priceFrom")}</div>
+        {!quoteOnly && (groupStartingPrice || !ticketPlan) && <div className="px-6 pb-4 pt-6">
+          {!groupStartingPrice && <div className="mb-1 text-lg text-gray-500">{t("priceFrom")}</div>}
           <div className="space-y-2">
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-md font-semibold text-gray-500">
-                  {t("perPerson")}
-                </span>
-                <TripPrice
-                  currency={minimumTierPrice === undefined && (locale === "en" || locale === "de") ? "€" : "$"}
-                  salePrice={minimumTierPrice ?? adultPrice}
-                  originalPrice={minimumTierPrice === undefined ? originalPrice : null}
-                  align="end"
-                />
-              </div>
+              {groupStartingPrice ? (
+                <div className="text-lg font-semibold text-primary">
+                  {groupStartingPrice.kind === "price" ? groupCardPriceLabel(groupStartingPrice, locale) : quoteLabel(locale)}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between">
+                  <span className="text-md font-semibold text-gray-500">{t("perPerson")}</span>
+                  <TripPrice
+                    currency={minimumTierPrice === undefined && (locale === "en" || locale === "de") ? "€" : "$"}
+                    salePrice={minimumTierPrice ?? adultPrice}
+                    originalPrice={minimumTierPrice === undefined ? originalPrice : null}
+                    align="end"
+                  />
+                </div>
+              )}
               {/* Child Price - only show if not null */}
-              {minimumTierPrice === undefined && childPrice !== null && (
+              {!groupStartingPrice && minimumTierPrice === undefined && childPrice !== null && (
                 <div className="flex items-center justify-between">
                   <span className="text-md font-semibold text-gray-500">
                     {t("perChild")} ({childAge})
@@ -144,7 +151,7 @@ const BookingForm = ({
               )}
 
               {/* Infant Price - only show if not null */}
-              {!!infantAge.trim() && (
+              {!ticketPlan && !!infantAge.trim() && (
                 <div className="flex items-center justify-between">
                   <span className="text-md font-semibold text-green-600">
                     {t("free")}
