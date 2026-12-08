@@ -1,4 +1,4 @@
-import { decodeDestinationSlug, destinationHref } from "@/lib/destination-url";
+import { destinationHref, destinationLookupSlug } from "@/lib/destination-url";
 import { germanDestinationEligible } from "@/lib/seo/german-catalog";
 import { Link } from "@/i18n/routing";
 import { localeAttributeFactory } from "@/lib/utils";
@@ -41,7 +41,7 @@ import { DestinationTrips } from "./destination-trips";
 export async function generateMetadata({
   params,
 }: PageParams<{ slug: string }>): Promise<Metadata> {
-  const slug = decodeDestinationSlug((await params).slug);
+  const slug = destinationLookupSlug((await params).slug);
   const locale = await getLocale();
 
   const destination = await api.trip.listByDestination(slug);
@@ -81,7 +81,7 @@ export default async function DestinationTripsPage({
   params,
   searchParams,
 }: PageParams<{ slug: string }> & { searchParams: Promise<{ format?: string | string[] }> }) {
-  const slug = decodeDestinationSlug((await params).slug);
+  const slug = destinationLookupSlug((await params).slug);
   const locale = await getLocale();
   const localeAttribute = localeAttributeFactory(locale);
 

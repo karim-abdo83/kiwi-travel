@@ -1,3 +1,4 @@
+import { legacyDestinationRedirect } from "./lib/destination-url";
 import createIntlMiddleware from "next-intl/middleware";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { Ratelimit } from "@upstash/ratelimit";
@@ -67,6 +68,13 @@ export default clerkMiddleware(async (auth, req) => {
     const url = req.nextUrl.clone();
     url.pathname = `/${routing.defaultLocale}${pathname}`;
     return NextResponse.redirect(url, 301);
+  }
+
+  const destinationPath = legacyDestinationRedirect(pathname);
+  if (destinationPath) {
+    const url = req.nextUrl.clone();
+    url.pathname = destinationPath;
+    return NextResponse.redirect(url, 308);
   }
 
   // Preview uses isolated services and must not consume the live rate limit.
