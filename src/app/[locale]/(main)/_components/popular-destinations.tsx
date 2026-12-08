@@ -1,5 +1,7 @@
 "use client";
 
+import { destinationHref } from "@/lib/destination-url";
+
 import Image from "next/image";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLocale, useTranslations } from "next-intl";
@@ -68,7 +70,7 @@ export default function PopularDestinations() {
           {destinations?.map((destination) => (
             <Link
               key={destination.id}
-              href={`/destinations/${destination.slug}`}
+              href={destinationHref(destination.slug)}
               className="block h-full"
             >
               <Card className="group h-full overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">

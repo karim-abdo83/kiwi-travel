@@ -1,3 +1,4 @@
+import { destinationHref } from "@/lib/destination-url";
 import { germanCountryEligible } from "@/lib/seo/german-catalog";
 import Image from "next/image";
 import type { Metadata } from "next";
@@ -300,7 +301,7 @@ export default async function CountryDestinationsPage({ params, searchParams }: 
             return (
               <Link
                 key={destination.slug}
-                href={tourSearchLocationHref(`/destinations/${destination.slug}`, format)}
+                href={tourSearchLocationHref(destinationHref(destination.slug), format)}
                 className="group"
               >
                 <article

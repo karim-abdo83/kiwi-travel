@@ -1,3 +1,4 @@
+import { destinationHref } from "@/lib/destination-url";
 import { germanStaticEligible } from "@/lib/seo/german-catalog";
 import Image from "next/image"
 import type { Metadata } from "next"
@@ -120,7 +121,7 @@ export default async function DestinationsPage() {
             return (
               <Link
                 key={destination.slug}
-                href={`/destinations/${destination.slug}`}
+                href={destinationHref(destination.slug)}
                 className="group"
               >
                 <article

@@ -1,3 +1,4 @@
+import { decodeDestinationSlug, destinationHref } from "@/lib/destination-url";
 import { germanDestinationEligible } from "@/lib/seo/german-catalog";
 import { Link } from "@/i18n/routing";
 import { localeAttributeFactory } from "@/lib/utils";
@@ -40,7 +41,7 @@ import { DestinationTrips } from "./destination-trips";
 export async function generateMetadata({
   params,
 }: PageParams<{ slug: string }>): Promise<Metadata> {
-  const { slug } = await params;
+  const slug = decodeDestinationSlug((await params).slug);
   const locale = await getLocale();
 
   const destination = await api.trip.listByDestination(slug);
@@ -49,7 +50,7 @@ export async function generateMetadata({
   const available = availableLocales(destination.nameTr);
   const isUntranslated = locale === "tr" && !available.includes("tr");
 
-  const url = `${SITE_URL}/${locale}/destinations/${slug}`;
+  const url = `${SITE_URL}/${locale}${destinationHref(slug)}`;
 
   const localeAttribute = localeAttributeFactory(locale);
   const name = localeAttribute(destination, "name");
@@ -64,7 +65,7 @@ export async function generateMetadata({
     // Custom titles already carry the brand, so skip the layout's "| Karim Tour" template.
     title: customMeta ? { absolute: title } : title,
     description,
-    ...localizedSeo(`/destinations/${slug}`, locale, available, await germanDestinationEligible(slug).catch(() => false)),
+    ...localizedSeo(destinationHref(slug), locale, available, await germanDestinationEligible(slug).catch(() => false)),
     ...(isUntranslated ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
@@ -80,7 +81,7 @@ export default async function DestinationTripsPage({
   params,
   searchParams,
 }: PageParams<{ slug: string }> & { searchParams: Promise<{ format?: string | string[] }> }) {
-  const { slug } = await params;
+  const slug = decodeDestinationSlug((await params).slug);
   const locale = await getLocale();
   const localeAttribute = localeAttributeFactory(locale);
 
@@ -121,7 +122,7 @@ export default async function DestinationTripsPage({
   const intro = getPageIntro({ locale, slug });
   const content = getPageExtraContent({ locale, slug: slug as PageSlug });
 
-  const pageUrl = `${baseUrl}/${locale}/destinations/${slug}`;
+  const pageUrl = `${baseUrl}/${locale}${destinationHref(slug)}`;
   const breadcrumbItems = [
     { name: t("breadcrumbHome"), url: `${baseUrl}/${locale}` },
     {

@@ -1,102 +1,64 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/routing";
 import { privateToursEnabled, privateTourLabels } from "@/lib/private-tours";
-import { getCountrySlug } from "@/lib/country-slug";
-import { localeAttributeFactory } from "@/lib/utils";
-import { api } from "@/trpc/react";
+import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
+import { CountryDestinationLinks, countryMenuLabel, type CountryDestinationGroup } from "./country-destination-links";
 
-const navigationButtonClass =
-  "h-9 px-3 text-sm font-medium data-[state=open]:bg-primary/90";
-
-export const DesktopNavigation = () => {
-  const t = useTranslations("General.header");
+export default function DesktopNavigation({
+  groups, showPrivateTours,
+}: {
+  groups: CountryDestinationGroup[];
+  showPrivateTours: boolean;
+}) {
   const locale = useLocale();
-  const localeAttribute = localeAttributeFactory(locale);
-  const countryLabel =
-    locale === "ru"
-      ? "Страны"
-      : locale === "tr"
-        ? "Ülkeler"
-        : locale === "de"
-          ? "Länder"
-          : "Countries";
+  const t = useTranslations("General.header");
+  const labels = privateTourLabels(locale);
+  const menu = useRef<HTMLDetailsElement>(null);
 
-  const { data: countries } = api.country.list.useQuery(undefined, { enabled: !privateToursEnabled });
-  const { data: destinations } = api.destination.list.useQuery({}, { enabled: !privateToursEnabled });
+  const closeMenu = () => {
+    if (menu.current) menu.current.open = false;
+  };
 
-  if (privateToursEnabled) {
-    const labels = privateTourLabels(locale);
-    return (
-      <nav className="hidden items-center gap-2 md:flex">
-        <Button asChild><Link href="/destinations">{labels.excursions}</Link></Button>
-        <Button asChild><Link href="/private-tours">{labels.privateTours}</Link></Button>
-      </nav>
-    );
-  }
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menu.current?.contains(event.target)) closeMenu();
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !menu.current?.open) return;
+      if (menu.current.contains(document.activeElement)) menu.current.querySelector("summary")?.focus();
+      closeMenu();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
 
   return (
     <div className="hidden items-center gap-2 md:flex">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button className={navigationButtonClass}>
-            {countryLabel}
-            <ChevronDown className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="max-h-80 min-w-56 overflow-y-auto"
-        >
-          {countries?.map((country) => (
-            <DropdownMenuItem key={country.id} asChild>
-              <Link href={`/destinations/country/${getCountrySlug(country)}`}>
-                {localeAttribute(country, "name")}
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button className={navigationButtonClass}>
-            {t("destination")}
-            <ChevronDown className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="max-h-80 min-w-64 overflow-y-auto"
-        >
-          {destinations?.map((destination) => (
-            <DropdownMenuItem key={destination.id} asChild>
-              <Link href={`/destinations/${destination.slug}`}>
-                {localeAttribute(destination, "name")}
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <Button className={navigationButtonClass} asChild>
-        <Link href="/trips">{t("trip")}</Link>
-      </Button>
-
-      <Button className={navigationButtonClass} asChild>
-        <Link href="/blog">{t("blog")}</Link>
-      </Button>
+      <Button asChild className="px-2 lg:px-4"><Link href="/destinations" onClick={closeMenu}>{labels.excursions}</Link></Button>
+      <details className="relative" ref={menu}>
+        <summary className={cn(buttonVariants(), "h-9 cursor-pointer list-none px-2 lg:px-4 [&::-webkit-details-marker]:hidden")}>
+          {countryMenuLabel(locale)} <ChevronDown className="size-4" />
+        </summary>
+        <div className="absolute left-0 top-full z-50 mt-1 max-h-80 min-w-56 max-w-80 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+          <CountryDestinationLinks groups={groups} onNavigate={closeMenu} />
+        </div>
+      </details>
+      {showPrivateTours && <Button asChild className="px-2 lg:px-4"><Link href="/private-tours" onClick={closeMenu}>{labels.privateTours}</Link></Button>}
+      {!privateToursEnabled && (
+        <>
+          <Button asChild className="px-2 lg:px-4"><Link href="/trips">{t("trip")}</Link></Button>
+          <Button asChild className="px-2 lg:px-4"><Link href="/blog">{t("blog")}</Link></Button>
+        </>
+      )}
     </div>
   );
-};
-
-export default DesktopNavigation;
+}

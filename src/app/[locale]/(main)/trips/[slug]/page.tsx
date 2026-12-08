@@ -33,13 +33,12 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { TouristTrip, WithContext } from "schema-dts";
 import BookingForm from "./_components/booking-form";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ReviewWriteForm } from "../../_components/reviewWrite-form";
 import Testimonials from "../../_components/testimonials";
 import { ensureLengthRange } from "../helperSEO";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
-import { Link as LocaleLink } from "@/i18n/routing";
+import { Link } from "@/i18n/routing";
 import { getTripSeason, pickLocale, visibleTrips } from "@/lib/destination-seo";
 import { sortByPriority } from "@/lib/destination-seo/sort";
 import {
@@ -320,12 +319,12 @@ export default async function TripDetailsPage({
               <ul className="mt-3 flex flex-wrap gap-2">
                 {seasonAlternatives.map((alternative) => (
                   <li key={alternative.slug}>
-                    <LocaleLink
+                    <Link
                       href={`/trips/${alternative.slug}`}
                       className="inline-block rounded-full border border-amber-300 bg-white px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100"
                     >
                       {alternative.title}
-                    </LocaleLink>
+                    </Link>
                   </li>
                 ))}
               </ul>

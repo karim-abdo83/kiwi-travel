@@ -1,3 +1,4 @@
+import { privateTourListingColumns, privateTourListingCondition } from "@/server/api/private-tour-listing";
 import { germanTripPage } from "@/lib/seo/german-content";
 import { TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { mainImage } from "@/lib/utils";
@@ -508,9 +509,7 @@ export const tripRouter = createTRPCRouter({
     .input(z.object({ locale: z.enum(["en", "ru", "de", "tr"]), featured: z.boolean() }))
     .query(async ({ ctx, input }) => {
       if (!privateToursEnabled) return [];
-      const title = { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr }[input.locale];
-      const city = { en: destination.nameEn, ru: destination.nameRu, de: destination.nameDe, tr: destination.nameTr }[input.locale];
-      const countryName = { en: country.nameEn, ru: country.nameRu, de: country.nameDe, tr: country.nameTr }[input.locale];
+      const { title, city, countryName } = privateTourListingColumns(input.locale);
       return ctx.db
         .select({ id: trip.id, slug: trip.slug, title, city, countryName,
           cityId: destination.id, countryId: country.id, assets: trip.assetsUrls,
@@ -518,10 +517,7 @@ export const tripRouter = createTRPCRouter({
         .from(trip)
         .innerJoin(destination, eq(trip.destinationId, destination.id))
         .innerJoin(country, eq(destination.countryId, country.id))
-        .where(and(eq(trip.isAvailable, true),
-          or(eq(trip.serviceFormat, "private"), eq(trip.isVip, true)),
-          input.featured ? eq(trip.featuredOnHomepage, true) : undefined,
-          sql`trim(${title}) <> ''`, sql`trim(${city}) <> ''`, sql`trim(${countryName}) <> ''`))
+        .where(privateTourListingCondition(input.locale, input.featured))
         .orderBy(countryName, city, trip.id)
         .then((rows) => rows.map(({ assets, ...row }) => ({ ...row, image: mainImage(assets) })));
     }),

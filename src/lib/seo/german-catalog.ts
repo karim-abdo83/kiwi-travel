@@ -36,14 +36,12 @@ export const germanStaticEligible = cache(async (path: string) => {
 
   const trips = await db.query.trip.findMany({
     where: eq(trip.isAvailable, true),
-    columns: { titleDe: true, serviceFormat: true, isVip: true },
+    columns: { titleDe: true },
     with: { destination: { columns: { nameDe: true }, with: { country: { columns: { nameDe: true } } } } },
   });
   const translatedCard = (item: typeof trips[number]) =>
     hasContent(item.titleDe) && hasContent(item.destination.nameDe) && hasContent(item.destination.country.nameDe);
-  return path === "/private-tours"
-    ? privateToursEnabled && trips.some((item) => (item.serviceFormat === "private" || item.isVip) && translatedCard(item))
-    : trips.every(translatedCard);
+  return trips.every(translatedCard);
 });
 
 function destinationCopyEligible(slug: string) {

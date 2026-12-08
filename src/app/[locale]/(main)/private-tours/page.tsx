@@ -1,8 +1,8 @@
-import { germanStaticEligible } from "@/lib/seo/german-catalog";
+import { privateTourIndexLocales } from "@/lib/seo/private-tour-eligibility";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { privateTourLabels, privateToursEnabled } from "@/lib/private-tours";
-import { localizedSeo, type AppLocale } from "@/lib/seo/alternates";
+import { buildAlternates, type AppLocale } from "@/lib/seo/alternates";
 import { api } from "@/trpc/server";
 import { PrivateTourCards, type PrivateTour } from "../_components/private-tour-cards";
 
@@ -17,10 +17,12 @@ function groupTours(tours: PrivateTour[], key: "countryId" | "cityId") {
 }
 
 export async function generateMetadata() {
-  const locale = await getLocale();
+  const locale = (await getLocale()) as AppLocale;
+  const available: AppLocale[] = await privateTourIndexLocales().catch(() => []);
   return {
     title: privateTourLabels(locale).privateTours,
-    ...localizedSeo("/private-tours", locale, ["en", "ru", "tr"], await germanStaticEligible("/private-tours").catch(() => false)),
+    alternates: buildAlternates("/private-tours", locale, available),
+    ...(available.includes(locale) ? {} : { robots: { index: false, follow: true } }),
   };
 }
 

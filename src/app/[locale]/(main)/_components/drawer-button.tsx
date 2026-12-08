@@ -18,9 +18,6 @@ import {
 } from "@/components/ui/drawer";
 import { Link } from "@/i18n/routing";
 import { privateToursEnabled, privateTourLabels } from "@/lib/private-tours";
-import { getCountrySlug } from "@/lib/country-slug";
-import { localeAttributeFactory } from "@/lib/utils";
-import { api } from "@/trpc/react";
 import {
   SignedIn,
   SignedOut,
@@ -44,7 +41,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import LanguageToggle from "./language-toggle";
 
-export const DrawerButton = () => {
+import { CountryDestinationLinks, countryMenuLabel, type CountryDestinationGroup } from "./country-destination-links";
+
+export const DrawerButton = ({ groups, showPrivateTours }: {
+  groups: CountryDestinationGroup[];
+  showPrivateTours: boolean;
+}) => {
   const [open, setOpen] = useState(false);
   const { openUserProfile } = useClerk();
   const { user } = useUser();
@@ -52,48 +54,8 @@ export const DrawerButton = () => {
   const t = useTranslations("General.header");
   const footerT = useTranslations("General.footer");
   const locale = useLocale();
-  const localeAttribute = localeAttributeFactory(locale);
-  const menuLabels =
-    locale === "ru"
-      ? {
-          country: "Страна",
-          destinations: "Направления",
-          loading: "Загрузка...",
-          noCountries: "Нет доступных стран",
-          noDestinations: "Нет доступных направлений",
-          closeMenu: "Закрыть меню",
-        }
-      : locale === "tr"
-        ? {
-            country: "Ülke",
-            destinations: "Destinasyonlar",
-            loading: "Yükleniyor...",
-            noCountries: "Kullanılabilir ülke yok",
-            noDestinations: "Kullanılabilir destinasyon yok",
-            closeMenu: "Menüyü kapat",
-          }
-        : locale === "de"
-          ? {
-              country: "Land",
-              destinations: "Reiseziele",
-              loading: "Wird geladen...",
-              noCountries: "Keine Länder verfügbar",
-              noDestinations: "Keine Reiseziele verfügbar",
-              closeMenu: "Menü schließen",
-            }
-          : {
-              country: "Country",
-              destinations: "Destinations",
-              loading: "Loading...",
-              noCountries: "No countries available",
-              noDestinations: "No destinations available",
-              closeMenu: "Close menu",
-            };
-
-  const { data: countries, isLoading: isCountriesLoading } =
-    api.country.list.useQuery(undefined, { enabled: open && !privateToursEnabled });
-  const { data: destinations, isLoading: isDestinationsLoading } =
-    api.destination.list.useQuery({}, { enabled: open && !privateToursEnabled });
+  const labels = privateTourLabels(locale);
+  const closeMenuLabel = ({ ru: "Закрыть меню", tr: "Menüyü kapat", de: "Menü schließen" } as Record<string, string>)[locale] ?? "Close menu";
 
   const isAdmin = !!user?.publicMetadata?.isAdmin;
   const closeDrawer = () => setOpen(false);
@@ -130,7 +92,7 @@ export const DrawerButton = () => {
                 variant="outline"
                 size="icon"
                 onClick={closeDrawer}
-                aria-label={menuLabels.closeMenu}
+                aria-label={closeMenuLabel}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -142,88 +104,26 @@ export const DrawerButton = () => {
         </DrawerHeader>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3">
-          {privateToursEnabled ? (
-            <nav className="grid gap-3 border-b py-3">
-              <Link href="/destinations" onClick={closeDrawer}>{privateTourLabels(locale).excursions}</Link>
-              <Link href="/private-tours" onClick={closeDrawer}>{privateTourLabels(locale).privateTours}</Link>
-            </nav>
-          ) : <>
-          <Accordion type="multiple" className="w-full">
-            <AccordionItem value="country">
-              <AccordionTrigger className="py-3 text-base font-semibold hover:no-underline">
-                {menuLabels.country}
-              </AccordionTrigger>
-              <AccordionContent className="grid gap-1 pb-3">
-                {isCountriesLoading ? (
-                  <span className="rounded-md px-3 py-2 text-sm text-muted-foreground">
-                    {menuLabels.loading}
-                  </span>
-                ) : countries && countries.length > 0 ? (
-                  countries.map((country) => (
-                    <Link
-                      key={country.id}
-                      href={`/destinations/country/${getCountrySlug(country)}`}
-                      onClick={closeDrawer}
-                      className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted hover:text-primary"
-                    >
-                      {localeAttribute(country, "name")}
-                    </Link>
-                  ))
-                ) : (
-                  <span className="rounded-md px-3 py-2 text-sm text-muted-foreground">
-                    {menuLabels.noCountries}
-                  </span>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="destinations">
-              <AccordionTrigger className="py-3 text-base font-semibold hover:no-underline">
-                {menuLabels.destinations}
-              </AccordionTrigger>
-              <AccordionContent className="grid gap-1 pb-3">
-                {isDestinationsLoading ? (
-                  <span className="rounded-md px-3 py-2 text-sm text-muted-foreground">
-                    {menuLabels.loading}
-                  </span>
-                ) : destinations && destinations.length > 0 ? (
-                  destinations.map((destination) => (
-                    <Link
-                      key={destination.id}
-                      href={`/destinations/${destination.slug}`}
-                      onClick={closeDrawer}
-                      className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted hover:text-primary"
-                    >
-                      {localeAttribute(destination, "name")}
-                    </Link>
-                  ))
-                ) : (
-                  <span className="rounded-md px-3 py-2 text-sm text-muted-foreground">
-                    {menuLabels.noDestinations}
-                  </span>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-
           <nav className="grid gap-1 border-b py-3">
-            <Link
-              href="/trips"
-              onClick={closeDrawer}
-              className="rounded-md px-3 py-2 text-base font-semibold transition-colors hover:bg-muted hover:text-primary"
-            >
-              {t("trip")}
-            </Link>
-            <Link
-              href="/blog"
-              onClick={closeDrawer}
-              className="rounded-md px-3 py-2 text-base font-semibold transition-colors hover:bg-muted hover:text-primary"
-            >
-              {t("blog")}
-            </Link>
+            <Link href="/destinations" onClick={closeDrawer} className="py-2">{labels.excursions}</Link>
+            <Accordion type="single" collapsible>
+              <AccordionItem value="countries" className="border-none">
+                <AccordionTrigger className="py-2 text-base font-semibold hover:no-underline">
+                  {countryMenuLabel(locale)}
+                </AccordionTrigger>
+                <AccordionContent className="pb-2">
+                  <CountryDestinationLinks groups={groups} onNavigate={closeDrawer} />
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+            {showPrivateTours && <Link href="/private-tours" onClick={closeDrawer} className="py-2">{labels.privateTours}</Link>}
+            {!privateToursEnabled && (
+              <>
+                <Link href="/trips" onClick={closeDrawer} className="py-2">{t("trip")}</Link>
+                <Link href="/blog" onClick={closeDrawer} className="py-2">{t("blog")}</Link>
+              </>
+            )}
           </nav>
-
-          </>}
           <div className="grid gap-2 border-b py-3">
             {isAdmin && (
               <Link onClick={closeDrawer} href="/dashboard">

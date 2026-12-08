@@ -36,7 +36,7 @@ export default function Footer() {
   const countryLinks = (
     country ? (COUNTRY_QUICK_LINKS[country] ?? []) : []
   ).flatMap((link) => {
-    const label = link.label[locale as "en" | "ru" | "tr"];
+    const label = link.label[locale as keyof typeof link.label];
     return label ? [{ href: link.href, label }] : [];
   });
 

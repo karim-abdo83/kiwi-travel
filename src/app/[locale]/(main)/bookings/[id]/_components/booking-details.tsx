@@ -10,7 +10,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import { useState } from "react";
 import { AssetGallery } from "@/components/asset-gallery";
 import { ReviewDialog } from "@/components/review-dialog";
