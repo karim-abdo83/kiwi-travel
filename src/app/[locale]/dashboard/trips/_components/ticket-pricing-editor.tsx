@@ -98,7 +98,7 @@ export function TicketPricingEditor({ value, onChange }: {
               <Button type="button" variant="ghost" className="justify-self-start" onClick={() => update({ ...plan, categories: plan.categories.filter((_, index) => index !== i) })}>Remove category</Button>
             </fieldset>
           ))}
-          <Button type="button" variant="outline" disabled={plan.categories.length >= 12} onClick={() => update({ ...plan, categories: [...plan.categories, { id: crypto.randomUUID(), labels: {}, minAge: 0, maxAge: null, countsForPricing: true, countsForCapacity: true, rate: { kind: "fixed", price: 0 } }] })}>Add ticket category</Button>
+          <Button type="button" variant="outline" disabled={plan.categories.length >= 12} onClick={() => update({ ...plan, categories: [...plan.categories, { id: crypto.randomUUID(), labels: tab === "enDe" ? { en: "Participant", de: "Teilnehmer" } : {}, minAge: 0, maxAge: null, countsForPricing: true, countsForCapacity: true, rate: { kind: "fixed", price: 0 } }] })}>Add ticket category</Button>
         </>
       )}
     </section>
