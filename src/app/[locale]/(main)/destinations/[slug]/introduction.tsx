@@ -1,4 +1,5 @@
 export type Locale = "en" | "tr" | "ru";
+type ContentLocale = Locale | "de";
 
 export type PageSlug =
   | "sharm-el-sheikh-day-tours"
@@ -40,7 +41,7 @@ const SHARED_FAQ_DESTINATION_SLUGS = new Set([
   "alanya-day-tours",
 ]);
 
-const GENERAL_DESTINATION_FAQS: Record<Locale, GeneralFaqItem[]> = {
+const GENERAL_DESTINATION_FAQS: Record<Locale, GeneralFaqItem[]> & { de?: GeneralFaqItem[] } = {
   en: [
     {
       category: "cancellation",
@@ -110,7 +111,7 @@ If you have any questions regarding cancellations or refunds, please contact our
 };
 
 const GENERAL_FAQ_CATEGORY_PATTERNS: Record<
-  Locale,
+  ContentLocale,
   Record<GeneralFaqCategory, RegExp>
 > = {
   en: {
@@ -125,12 +126,16 @@ const GENERAL_FAQ_CATEGORY_PATTERNS: Record<
     cancellation: /(iptal)/i,
     refund: /(iade|geri ödeme)/i,
   },
+  de: {
+    cancellation: /(stornierung|stornieren|absage)/i,
+    refund: /(erstattung|rückzahlung)/i,
+  },
 };
 
-const appendGeneralFaqs = (faq: FaqItem[], locale: Locale): FaqItem[] => {
-  const patterns = GENERAL_FAQ_CATEGORY_PATTERNS[locale];
+const appendGeneralFaqs = (faq: FaqItem[], locale: ContentLocale): FaqItem[] => {
+  const patterns = GENERAL_FAQ_CATEGORY_PATTERNS[GENERAL_DESTINATION_FAQS[locale] ? locale : "en"];
   const existingQuestions = faq.map((item) => item.question);
-  const generalFaqs = GENERAL_DESTINATION_FAQS[locale].filter(
+  const generalFaqs = (GENERAL_DESTINATION_FAQS[locale] ?? GENERAL_DESTINATION_FAQS.en).filter(
     ({ category }) =>
       !existingQuestions.some((question) => patterns[category].test(question)),
   );
@@ -141,7 +146,7 @@ const appendGeneralFaqs = (faq: FaqItem[], locale: Locale): FaqItem[] => {
   ];
 };
 
-export const PAGE_INTROS: Record<PageSlug, Record<Locale, string>> = {
+export const PAGE_INTROS: Record<PageSlug, Record<Locale, string> & { de?: string }> = {
   "sharm-el-sheikh-day-tours": {
     ru: `Экскурсии из Шарм-эль-Шейха — это лучший способ открыть для себя Египет ярко и комфортно. Мы предлагаем морские прогулки по Красному морю, сафари по Синаю, дайвинг и исторические поездки в Каир, Луксор, Иерусалим и Петру.`,
     en: `Sharm El Sheikh Day Tours are the perfect way to explore Egypt in comfort. Enjoy Red Sea cruises, diving, Sinai desert safaris, and cultural trips to Cairo, Luxor, Jerusalem, and Petra.`,
@@ -166,7 +171,7 @@ export const PAGE_INTROS: Record<PageSlug, Record<Locale, string>> = {
 
 export const GLOBAL_EXTRA_CONTENT: Record<
   PageSlug,
-  Record<Locale, PageExtraContent>
+  Record<Locale, PageExtraContent> & { de?: PageExtraContent }
 > = {
   "sharm-el-sheikh-day-tours": {
     ru: {
@@ -658,7 +663,7 @@ export const getPageIntro = ({
 }): string => {
   const page = PAGE_INTROS[slug as PageSlug];
   if (!page) return "";
-  return page[locale as Locale] || page.en;
+  return page[locale as ContentLocale] || page.en;
 };
 
 export const getPageExtraContent = ({
@@ -669,8 +674,8 @@ export const getPageExtraContent = ({
   slug: string;
 }): PageExtraContent => {
   const resolvedLocale = (
-    ["en", "ru", "tr"].includes(locale) ? locale : "en"
-  ) as Locale;
+    ["en", "ru", "tr", "de"].includes(locale) ? locale : "en"
+  ) as ContentLocale;
   const page = GLOBAL_EXTRA_CONTENT[slug as PageSlug];
   const content = page?.[resolvedLocale] || page?.en;
   const shouldAppendGeneralFaqs = SHARED_FAQ_DESTINATION_SLUGS.has(slug);

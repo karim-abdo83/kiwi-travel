@@ -1,7 +1,8 @@
+import { germanStaticEligible } from "@/lib/seo/german-catalog";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { privateTourLabels, privateToursEnabled } from "@/lib/private-tours";
-import { buildAlternates, type AppLocale } from "@/lib/seo/alternates";
+import { localizedSeo, type AppLocale } from "@/lib/seo/alternates";
 import { api } from "@/trpc/server";
 import { PrivateTourCards, type PrivateTour } from "../_components/private-tour-cards";
 
@@ -19,7 +20,7 @@ export async function generateMetadata() {
   const locale = await getLocale();
   return {
     title: privateTourLabels(locale).privateTours,
-    alternates: buildAlternates("/private-tours", locale),
+    ...localizedSeo("/private-tours", locale, ["en", "ru", "tr"], await germanStaticEligible("/private-tours").catch(() => false)),
   };
 }
 

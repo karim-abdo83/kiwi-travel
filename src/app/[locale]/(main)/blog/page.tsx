@@ -1,3 +1,4 @@
+import { germanBlogIndex } from "@/lib/seo/german-content";
 import { getTranslations, getLocale } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -6,9 +7,7 @@ import { Calendar, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import type { Metadata } from "next";
 import { BLOG_ARTICLE_SLUGS } from "@/lib/blog";
-import { type AppLocale, buildAlternates } from "@/lib/seo/alternates";
-
-const translatedLocales: AppLocale[] = ["en", "ru", "tr"];
+import { localizedSeo } from "@/lib/seo/alternates";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Blog");
@@ -17,8 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("title"),
     description: t("subtitle"),
-    alternates: buildAlternates("/blog", locale, translatedLocales),
-    ...(locale === "de" ? { robots: { index: false, follow: true } } : {}),
+    ...localizedSeo("/blog", locale, ["en", "ru", "tr"], germanBlogIndex()),
   };
 }
 

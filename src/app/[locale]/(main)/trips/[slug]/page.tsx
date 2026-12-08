@@ -1,6 +1,7 @@
+import { germanTripPage } from "@/lib/seo/german-content";
 import { AssetGallery } from "@/components/asset-gallery";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripPrice } from "@/components/trip-price";
+import { TripCardPrice } from "@/components/trip-card-price";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -26,7 +27,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { Metadata } from "next";
-import { availableLocales, buildAlternates } from "@/lib/seo/alternates";
+import { availableLocales, localizedSeo } from "@/lib/seo/alternates";
 import { getLocale, getTranslations } from "next-intl/server";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -57,10 +58,8 @@ export async function generateMetadata({
   const trip = await api.trip.viewBySlug(slug);
   if (!trip) return {};
 
-  const available = availableLocales(trip.titleTr, trip.titleDe);
-  const isUntranslated =
-    (locale === "tr" && !available.includes("tr")) ||
-    (locale === "de" && !available.includes("de"));
+  const available = availableLocales(trip.titleTr);
+  const isUntranslated = locale === "tr" && !available.includes("tr");
 
   const rawTitle = localeAttribute(trip, "title");
 
@@ -122,7 +121,7 @@ export async function generateMetadata({
       absolute: title,
     },
     description: seoDescription,
-    alternates: buildAlternates(`/trips/${slug}`, locale, available),
+    ...localizedSeo(`/trips/${slug}`, locale, available, trip.isAvailable && germanTripPage(trip)),
     ...(isUntranslated ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
@@ -729,7 +728,7 @@ export default async function TripDetailsPage({
                     {localeAttribute(trip, "description")}
                   </p>
                   <div className="mt-4 flex items-center justify-between">
-                    <TripPrice
+                    <TripCardPrice trip={trip} locale={locale}
                       currency={locale === "en" || locale === "de" ? "€" : "$"}
                       salePrice={localizedAdultPriceInCents / 100}
                       originalPrice={

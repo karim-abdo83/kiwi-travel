@@ -1,3 +1,4 @@
+import { germanStaticEligible } from "@/lib/seo/german-catalog";
 import Hero from "./_components/hero";
 import FeaturedTrips from "./_components/featured-trips";
 import PopularDestinations from "./_components/popular-destinations";
@@ -8,7 +9,7 @@ import IntroText from "./_components/intro-text";
 import AboutUs from "./_components/aboutUs";
 import FaqSection from "./_components/faqhome";
 import type { Metadata } from "next";
-import { buildAlternates } from "@/lib/seo/alternates";
+import { localizedSeo } from "@/lib/seo/alternates";
 import { getLocale } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { privateToursEnabled, privateTourLabels } from "@/lib/private-tours";
@@ -19,7 +20,7 @@ import { PrivateTourCards } from "./_components/private-tour-cards";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   return {
-    alternates: buildAlternates("", locale),
+    ...localizedSeo("", locale, ["en", "ru", "tr"], await germanStaticEligible("").catch(() => false)),
   };
 }
 

@@ -31,10 +31,20 @@ export function buildAlternates(
 /** Locales with content for an entity that has translated fields. */
 export function availableLocales(
   trValue: string | null | undefined,
-  deValue?: string | null,
 ): AppLocale[] {
   const available: AppLocale[] = ["en", "ru"];
   if (trValue?.trim()) available.push("tr");
-  if (deValue?.trim()) available.push("de");
   return available;
+}
+
+export function withGermanLocale(locales: readonly AppLocale[], german: boolean): AppLocale[] {
+  return german ? [...locales.filter((locale) => locale !== "de"), "de"] : locales.filter((locale) => locale !== "de");
+}
+
+export function localizedSeo(path: string, locale: string, locales: readonly AppLocale[], german: boolean) {
+  const available = withGermanLocale(locales, german);
+  return {
+    alternates: buildAlternates(path, locale, available),
+    ...(locale === "de" && !german ? { robots: { index: false, follow: true } } : {}),
+  };
 }

@@ -1,10 +1,11 @@
+import { germanStaticEligible } from "@/lib/seo/german-catalog";
 import Image from "next/image"
 import type { Metadata } from "next"
 import { api } from "@/trpc/server"
 import { getLocale, getTranslations } from "next-intl/server"
 import { localeAttributeFactory } from "@/lib/utils"
 import { Link } from "@/i18n/routing"
-import { buildAlternates } from "@/lib/seo/alternates"
+import { localizedSeo } from "@/lib/seo/alternates"
 import { cleanSchema, generateListSchema } from "../lib/seo/schemas"
 
 const baseUrl = "https://karimtor.com";
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: `${t("destinations")} | Karim Tour`,
-    alternates: buildAlternates("/destinations", locale),
+    ...localizedSeo("/destinations", locale, ["en", "ru", "tr"], await germanStaticEligible("/destinations").catch(() => false)),
   }
 }
 

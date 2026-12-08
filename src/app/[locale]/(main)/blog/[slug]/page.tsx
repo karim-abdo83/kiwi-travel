@@ -1,3 +1,4 @@
+import { germanBlogArticle } from "@/lib/seo/german-content";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageParams } from "@/types/page-params";
 import { Button } from "@/components/ui/button";
@@ -6,9 +7,7 @@ import { Link } from "@/i18n/routing";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isBlogArticleSlug } from "@/lib/blog";
-import { type AppLocale, buildAlternates } from "@/lib/seo/alternates";
-
-const translatedLocales: AppLocale[] = ["en", "ru", "tr"];
+import { localizedSeo } from "@/lib/seo/alternates";
 
 const internalLinks: Record<string, string> = {
   article1: "/destinations/sharm-el-sheikh-day-tours",
@@ -39,8 +38,7 @@ export async function generateMetadata({
   return {
     title: t(`${slug}.title`),
     description: toMetaDescription(t.raw(`${slug}.intro`) as string),
-    alternates: buildAlternates(`/blog/${slug}`, locale, translatedLocales),
-    ...(locale === "de" ? { robots: { index: false, follow: true } } : {}),
+    ...localizedSeo(`/blog/${slug}`, locale, ["en", "ru", "tr"], germanBlogArticle(slug)),
   };
 }
 

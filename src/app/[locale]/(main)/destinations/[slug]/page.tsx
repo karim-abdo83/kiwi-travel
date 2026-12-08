@@ -1,3 +1,4 @@
+import { germanDestinationEligible } from "@/lib/seo/german-catalog";
 import { Link } from "@/i18n/routing";
 import { localeAttributeFactory } from "@/lib/utils";
 import { privateToursEnabled } from "@/lib/private-tours";
@@ -12,7 +13,7 @@ import { notFound } from "next/navigation";
 import {
   SITE_URL,
   availableLocales,
-  buildAlternates,
+  localizedSeo,
 } from "@/lib/seo/alternates";
 import {
   getDestinationSeo,
@@ -45,10 +46,8 @@ export async function generateMetadata({
   const destination = await api.trip.listByDestination(slug);
   if (!destination) return {};
 
-  const available = availableLocales(destination.nameTr, destination.nameDe);
-  const isUntranslated =
-    (locale === "tr" && !available.includes("tr")) ||
-    (locale === "de" && !available.includes("de"));
+  const available = availableLocales(destination.nameTr);
+  const isUntranslated = locale === "tr" && !available.includes("tr");
 
   const url = `${SITE_URL}/${locale}/destinations/${slug}`;
 
@@ -65,7 +64,7 @@ export async function generateMetadata({
     // Custom titles already carry the brand, so skip the layout's "| Karim Tour" template.
     title: customMeta ? { absolute: title } : title,
     description,
-    alternates: buildAlternates(`/destinations/${slug}`, locale, available),
+    ...localizedSeo(`/destinations/${slug}`, locale, available, await germanDestinationEligible(slug).catch(() => false)),
     ...(isUntranslated ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
@@ -86,7 +85,7 @@ export default async function DestinationTripsPage({
   const localeAttribute = localeAttributeFactory(locale);
 
   const format = privateToursEnabled ? filteredTourSearchFormat((await searchParams).format) : undefined;
-  const destination = await api.trip.listByDestination(format ? { slug, format } : slug);
+  const destination = await api.trip.listByDestination(format || locale === "de" ? { slug, format, germanCards: locale === "de" } : slug);
   if (!destination) return notFound();
 
   const t = await getTranslations("DestinationTripsPage");

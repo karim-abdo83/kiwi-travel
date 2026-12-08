@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripPrice } from "@/components/trip-price";
+import { TripCardPrice } from "@/components/trip-card-price";
 import {
   Select,
   SelectContent,
@@ -245,7 +245,7 @@ export function DestinationTrips({
                     {localeAttribute(trip, "description")}
                   </p>
                   <div className="mt-4 flex items-center justify-between">
-                    <TripPrice
+                    <TripCardPrice trip={trip} locale={locale}
                       currency={locale === "en" || locale === "de" ? "€" : "$"}
                       salePrice={
                         (locale === "en" || locale === "de"

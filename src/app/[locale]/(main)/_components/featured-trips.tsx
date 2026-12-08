@@ -23,7 +23,7 @@ import { api } from "@/trpc/react";
 import { formatRating, localeAttributeFactory } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripPrice } from "@/components/trip-price";
+import { TripCardPrice } from "@/components/trip-card-price";
 
 export default function FeaturedTrips() {
   const t = useTranslations("HomePage.featuredTrips");
@@ -147,7 +147,7 @@ export default function FeaturedTrips() {
                         )}
                       </CardContent>
                       <CardFooter className="flex items-center justify-between p-4 pt-0">
-                        <TripPrice
+                        <TripCardPrice trip={trip} locale={locale}
                           currency={
                             locale === "en" || locale === "de" ? "€" : "$"
                           }

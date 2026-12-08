@@ -1,9 +1,10 @@
+import { germanStaticEligible } from "@/lib/seo/german-catalog";
 import { getLocale } from "next-intl/server";
 import { Search } from "./_components/search";
 import { SearchProvider } from "./_components/search-provider";
 import { TripResults } from "./_components/trip-results";
 import { Metadata } from "next";
-import { buildAlternates } from "@/lib/seo/alternates";
+import { localizedSeo } from "@/lib/seo/alternates";
 import { privateToursEnabled } from "@/lib/private-tours";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: buildAlternates("/trips", locale),
+    ...localizedSeo("/trips", locale, ["en", "ru", "tr"], await germanStaticEligible("/trips").catch(() => false)),
   };
 }
 

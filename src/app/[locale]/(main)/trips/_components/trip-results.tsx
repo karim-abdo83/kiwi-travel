@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripPrice } from "@/components/trip-price";
+import { TripCardPrice } from "@/components/trip-card-price";
 import { PLACEHOLDER_IMAGE, TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { Link } from "@/i18n/routing";
 import { searchDisplayName } from "@/lib/tour-search";
@@ -142,7 +142,7 @@ export function TripResults() {
                     </Link>
                   </div>
                   <div className="text-right">
-                    <TripPrice
+                    <TripCardPrice trip={trip} locale={locale}
                       currency={locale === "en" || locale === "de" ? "€" : "$"}
                       salePrice={
                         locale === "en" || locale === "de"
@@ -154,11 +154,9 @@ export function TripResults() {
                           ? null
                           : trip.originalPrice
                       }
+                      perPersonLabel={t("tripCardPricePerPerson")}
                       align="end"
                     />
-                    <div className="text-xs text-muted-foreground">
-                      {t("tripCardPricePerPerson")}
-                    </div>
                   </div>
                 </div>
 

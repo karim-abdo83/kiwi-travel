@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next";
-import { routing } from "@/i18n/routing";
+import { germanPlaceEligibility, germanStaticEligible } from "@/lib/seo/german-catalog";
+import { germanBlogArticle, germanBlogIndex } from "@/lib/seo/german-content";
 import { api } from "@/trpc/server";
 import { BLOG_ARTICLE_SLUGS } from "@/lib/blog";
 import {
@@ -7,6 +8,7 @@ import {
   availableLocales,
   buildAlternates,
   localizedUrl,
+  withGermanLocale,
 } from "@/lib/seo/alternates";
 import { getCountrySlug } from "@/lib/country-slug";
 import { privateToursEnabled } from "@/lib/private-tours";
@@ -17,7 +19,7 @@ type SitemapEntry = MetadataRoute.Sitemap[number];
 function localizedEntries(
   path: string,
   options: Omit<SitemapEntry, "url" | "alternates">,
-  available: readonly AppLocale[] = routing.locales,
+  available: readonly AppLocale[] = ["en", "ru", "tr"],
 ): MetadataRoute.Sitemap {
   return available.map((locale) => ({
     url: localizedUrl(locale, path),
@@ -31,40 +33,29 @@ function localizedEntries(
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
-  // Static, localized top-level routes
-  const staticLocalized: MetadataRoute.Sitemap = [
-    ...(privateToursEnabled ? localizedEntries("/private-tours", { changeFrequency: "daily", priority: 0.8 }) : []),
-    ...localizedEntries("", {
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 1,
-    }),
-    ...localizedEntries("/trips", {
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.8,
-    }),
-    ...localizedEntries("/destinations", {
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.7,
-    }),
-    ...localizedEntries("/faqs", {
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.3,
-    }),
-  ];
+  const places = germanPlaceEligibility().catch(() => undefined);
+  const staticPages = [
+    ...(privateToursEnabled ? [{ path: "/private-tours", changeFrequency: "daily", priority: 0.8 }] as const : []),
+    { path: "", changeFrequency: "daily", priority: 1 },
+    { path: "/trips", changeFrequency: "daily", priority: 0.8 },
+    { path: "/destinations", changeFrequency: "weekly", priority: 0.7 },
+    { path: "/faqs", changeFrequency: "yearly", priority: 0.3 },
+  ] as const;
+  const staticLocalized = (await Promise.all(staticPages.map(async ({ path, ...options }) =>
+    localizedEntries(path, { ...options, ...(path === "/private-tours" ? {} : { lastModified: now }) },
+      withGermanLocale(["en", "ru", "tr"], await germanStaticEligible(path).catch(() => false))),
+  ))).flat();
 
   // Country pages
   let countryEntries: MetadataRoute.Sitemap = [];
   try {
     const countries = await api.country.list();
+    const eligible = await places;
     countryEntries = countries.flatMap((country) =>
       localizedEntries(
         `/destinations/country/${getCountrySlug(country)}`,
         { lastModified: now, changeFrequency: "weekly", priority: 0.7 },
-        availableLocales(country.nameTr, country.nameDe),
+        withGermanLocale(availableLocales(country.nameTr), eligible?.country(getCountrySlug(country)) ?? false),
       ),
     );
   } catch {
@@ -83,7 +74,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           changeFrequency: "weekly",
           priority: 0.7,
         },
-        availableLocales(t.titleTr, t.titleDe),
+        withGermanLocale(availableLocales(t.titleTr), t.german),
       ),
     );
   } catch {
@@ -94,11 +85,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let destinationEntries: MetadataRoute.Sitemap = [];
   try {
     const destinations = await api.destination.list({});
+    const eligible = await places;
     destinationEntries = destinations.flatMap((d) =>
       localizedEntries(
         `/destinations/${d.slug}`,
         { lastModified: now, changeFrequency: "weekly", priority: 0.6 },
-        availableLocales(d.nameTr, d.nameDe),
+        withGermanLocale(availableLocales(d.nameTr), eligible?.destination(d.slug) ?? false),
       ),
     );
   } catch {
@@ -114,7 +106,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.8,
     },
-    contentLocales,
+    withGermanLocale(contentLocales, germanBlogIndex()),
   );
 
   // Blog articles
@@ -126,7 +118,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "monthly",
         priority: 0.7,
       },
-      contentLocales,
+      withGermanLocale(contentLocales, germanBlogArticle(slug)),
     ),
   );
 

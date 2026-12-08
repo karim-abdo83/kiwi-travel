@@ -1,3 +1,4 @@
+import { germanCountryEligible } from "@/lib/seo/german-catalog";
 import Image from "next/image";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -8,7 +9,7 @@ import { localeAttributeFactory } from "@/lib/utils";
 import { privateToursEnabled } from "@/lib/private-tours";
 import { filteredTourSearchFormat, tourSearchLocationHref } from "@/lib/tour-search";
 import { Link, routing } from "@/i18n/routing";
-import { availableLocales, buildAlternates } from "@/lib/seo/alternates";
+import { availableLocales, localizedSeo } from "@/lib/seo/alternates";
 import { cleanSchema, generateListSchema } from "../../../lib/seo/schemas";
 
 const baseUrl = "https://karimtor.com";
@@ -56,27 +57,21 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, country } = await params;
-  if (!COUNTRY_DESTINATIONS[country]) return {};
 
   const t = await getTranslations({ locale, namespace: "DestinationsPage" });
-  const titleKey = `${country}Title` as any;
+  const titleKey = COUNTRY_DESTINATIONS[country] ? `${country}Title` as any : null;
   const countries = await api.country.list();
   const selectedCountry = findCountryBySlug(countries, country);
   const available = selectedCountry
-    ? availableLocales(selectedCountry.nameTr, selectedCountry.nameDe)
+    ? availableLocales(selectedCountry.nameTr)
     : routing.locales;
 
-  return {
-    title: `${t(titleKey)} | Karim Tour`,
-    alternates: buildAlternates(
-      `/destinations/country/${country}`,
-      locale,
-      available,
-    ),
-    ...(locale === "de" && !available.includes("de")
-      ? { robots: { index: false, follow: true } }
-      : {}),
-  };
+  const german = await germanCountryEligible(country).catch(() => false);
+  if (!titleKey && !german) {
+    return locale === "de" && selectedCountry ? { robots: { index: false, follow: true } } : {};
+  }
+  const seo = localizedSeo(`/destinations/country/${country}`, locale, available, german);
+  return titleKey ? { title: `${t(titleKey)} | Karim Tour`, ...seo } : seo;
 }
 
 export default async function CountryDestinationsPage({ params, searchParams }: Props & {
