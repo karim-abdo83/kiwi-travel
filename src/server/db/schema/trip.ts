@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, primaryKey } from "drizzle-orm/pg-core";
+import { check, index, pgTable, primaryKey } from "drizzle-orm/pg-core";
 import { destination } from "./destination";
 import { days, tripBadges } from "@/validators/trip-schema";
 import { tripBooking } from "./trip-booking";
@@ -83,6 +83,23 @@ export const trip = pgTable("trips", (c) => ({
     .$onUpdate(() => new Date()),
 }));
 
+export const tripPickupArea = pgTable("trip_pickup_areas", (c) => ({
+  tripId: c.integer("trip_id").notNull().references(() => trip.id, { onDelete: "cascade" }),
+  destinationId: c.integer("destination_id").notNull().references(() => destination.id, { onDelete: "cascade" }),
+  usdCents: c.integer("usd_cents").notNull(),
+  eurCents: c.integer("eur_cents").notNull(),
+}), (t) => [
+  primaryKey({ columns: [t.tripId, t.destinationId] }),
+  index("trip_pickup_dest_idx").on(t.destinationId, t.tripId),
+  check("trip_pickup_areas_usd_cents_check", sql`${t.usdCents} between 0 and 1000000`),
+  check("trip_pickup_areas_eur_cents_check", sql`${t.eurCents} between 0 and 1000000`),
+]);
+
+export const tripPickupAreaRelations = relations(tripPickupArea, ({ one }) => ({
+  trip: one(trip, { fields: [tripPickupArea.tripId], references: [trip.id] }),
+  destination: one(destination, { fields: [tripPickupArea.destinationId], references: [destination.id] }),
+}));
+
 export const tripFeature = pgTable("trip_features", (c) => ({
   id: c.integer("id").primaryKey().generatedByDefaultAsIdentity(),
   contentEn: c.text("content_en").notNull(),
@@ -133,6 +150,7 @@ export const tripRelations = relations(trip, ({ many, one }) => ({
   features: many(tripToFeature),
   tripTypes: many(tripToTripType),
   reviews: many(review),
+  pickupAreas: many(tripPickupArea),
   destination: one(destination, {
     fields: [trip.destinationId],
     references: [destination.id],

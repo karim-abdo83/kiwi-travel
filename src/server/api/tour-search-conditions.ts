@@ -1,6 +1,7 @@
+import { alias } from "drizzle-orm/pg-core";
 import { privateToursEnabled } from "@/lib/private-tours";
 import { parseTourSearch, type TourSearchFormat } from "@/lib/tour-search";
-import { country, destination, trip, tripToTripType, tripType } from "@/server/db/schema";
+import { country, destination, trip, tripToTripType, tripType, tripPickupArea } from "@/server/db/schema";
 import { and, eq, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
 
 // PostgreSQL's C locale folds ASCII only. Fold the catalog alphabets
@@ -46,10 +47,34 @@ export function tourCategoryCondition(format: TourSearchFormat) {
   }
 }
 
+export function matchesPickupDestination(destinationId: SQLWrapper | number) {
+  return and(tourCategoryCondition("private-vip"), eq(trip.isAvailable, true), sql`exists (
+    select 1 from ${tripPickupArea}
+    where ${tripPickupArea.tripId} = ${trip.id} and ${tripPickupArea.destinationId} = ${destinationId}
+  )`);
+}
+
+const pickupDestination = alias(destination, "pickup_destination");
+const pickupCountry = alias(country, "pickup_country");
+
+function matchesPickupSearch(text: string) {
+  return and(tourCategoryCondition("private-vip"), sql`exists (
+    select 1 from ${tripPickupArea}
+    join ${destination} as "pickup_destination" on ${pickupDestination.id} = ${tripPickupArea.destinationId}
+    join ${country} as "pickup_country" on ${pickupCountry.id} = ${pickupDestination.countryId}
+    where ${tripPickupArea.tripId} = ${trip.id}
+      and ${matchesTourSearch(text, [
+        pickupDestination.nameEn, pickupDestination.nameRu, pickupDestination.nameDe, pickupDestination.nameTr,
+        pickupDestination.slug, pickupCountry.nameEn, pickupCountry.nameRu, pickupCountry.nameDe, pickupCountry.nameTr,
+      ])}
+  )`);
+}
+
 export function destinationHasTours(format: TourSearchFormat) {
   return sql`exists (
     select 1 from ${trip}
-    where ${trip.destinationId} = ${destination.id}
+    where ${or(eq(trip.destinationId, destination.id),
+      privateToursEnabled && format === "private-vip" ? matchesPickupDestination(destination.id) : undefined)}
       and ${and(eq(trip.isAvailable, true), tourCategoryCondition(format))}
   )`;
 }
@@ -66,6 +91,7 @@ export function tourSearchConditions(search = "", selected?: TourSearchFormat) {
   return and(
     eq(trip.isAvailable, true),
     tourCategoryCondition(format),
-    parsed.text ? matchesTourSearch(parsed.text, columns) : undefined,
+    parsed.text ? or(matchesTourSearch(parsed.text, columns),
+      privateToursEnabled && format !== "group" ? matchesPickupSearch(parsed.text) : undefined) : undefined,
   );
 }

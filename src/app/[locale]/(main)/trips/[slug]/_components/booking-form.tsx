@@ -1,5 +1,6 @@
 "use client";
 
+import { pickupCurrency, pickupFee, pickupLabels, type PickupOption } from "@/lib/pickup-pricing";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
@@ -74,6 +75,7 @@ interface BookingFormProps {
   adultPrice: number;
   groupStartingPrice: ReturnType<typeof groupCardPrice>;
   groupPackage?: GroupPackage;
+  availablePickupAreas: PickupOption[];
   originalPrice?: number | null;
   childAge: string;
   infantAge: string;
@@ -93,6 +95,7 @@ const BookingForm = ({
   adultPrice,
   groupStartingPrice,
   groupPackage,
+  availablePickupAreas,
   originalPrice,
   childPrice,
   childAge,
@@ -196,6 +199,7 @@ const BookingForm = ({
           {!(privateToursEnabled && manualQuote) && <BookingSubmitDialog
             ticketPlan={ticketPlan}
             groupPackage={groupPackage}
+            availablePickupAreas={availablePickupAreas}
             partyPrices={privateToursEnabled ? partyPrices : []}
             confirmation={confirmation}
             mappedDays={mappedDays}
@@ -305,6 +309,7 @@ const BookingForm = ({
 interface BookingSubmitDialog {
   ticketPlan?: TicketPlan;
   groupPackage?: GroupPackage;
+  availablePickupAreas: PickupOption[];
   partyPrices: number[];
   confirmation: boolean;
   mappedDays: number[];
@@ -320,6 +325,7 @@ interface BookingSubmitDialog {
 const BookingSubmitDialog = ({
   ticketPlan,
   groupPackage,
+  availablePickupAreas,
   partyPrices,
   confirmation,
   mappedDays,
@@ -335,6 +341,7 @@ const BookingSubmitDialog = ({
 
   const [open, setOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [pickupId, setPickupId] = useState(availablePickupAreas[0]?.destinationId);
   const [ticketSelection, setTicketSelection] = useState<TicketSelection>({});
   const ticketQuote = ticketPlan ? quoteTickets(ticketPlan, ticketSelection, locale, groupPackage) : null;
   const ticketMoney = new Intl.NumberFormat(locale, { style: "currency", currency: groupPackage?.currency ?? ticketPlan?.currency ?? "USD" });
@@ -415,6 +422,14 @@ const BookingSubmitDialog = ({
   const expectedGroupTotal = typeof groupTotal === "number" && groupPackage
     ? { cents: groupTotal, currency: groupPackage.currency } : undefined;
 
+  const pickup = availablePickupAreas.find(({ destinationId }) => destinationId === pickupId);
+  const pickupText = pickupLabels(locale);
+  const feeCurrency = pickupCurrency(locale);
+  const pickupMoney = new Intl.NumberFormat(locale, { style: "currency", currency: feeCurrency });
+  const fee = pickup ? pickupFee(pickup, feeCurrency) : 0;
+  const baseInCents = ticketQuote?.totalPriceInCents ?? groupTotal ?? Math.round(Number(totalPrice) * 100);
+  const expectedPickupTotal = pickup ? { currency: feeCurrency, cents: baseInCents + fee } : undefined;
+
   const handleIncreaseCount = (
     field: "adultsCount" | "childrenCount" | "infantsCount",
   ) => {
@@ -436,7 +451,7 @@ const BookingSubmitDialog = ({
   };
 
   function onSubmit(data: TripBookingFormValues) {
-    if (isPending || groupTotal === null || (ticketPlan && !ticketQuote)) return;
+    if (isPending || groupTotal === null || (ticketPlan && !ticketQuote) || (availablePickupAreas.length && !pickup)) return;
 
     if (!isSignedIn && !data.email) {
       form.setError("email", {
@@ -452,6 +467,7 @@ const BookingSubmitDialog = ({
       tripId,
       email: data.email || "",
       attribution: serializeAttribution(),
+      ...(pickup ? { pickupDestinationId: pickup.destinationId, expectedPickupTotal, pricingLocale: locale as "en" | "ru" | "de" | "tr" } : {}),
       ...(expectedGroupTotal ? { expectedTicketTotal: expectedGroupTotal, pricingLocale: locale as "ru" | "en" | "de" | "tr" } : {}),
       ...(ticketQuote ? {
         ticketSelection,
@@ -855,6 +871,21 @@ const BookingSubmitDialog = ({
               </Card>}
             </div>
 
+            {availablePickupAreas.length > 0 && (
+              <label className="grid gap-1 text-sm font-medium">
+                {pickupText.area}
+                <select className="rounded-md border bg-background p-2" value={pickupId ?? ""}
+                  onChange={(event) => setPickupId(Number(event.target.value))}>
+                  {availablePickupAreas.map((area) => {
+                    const amount = pickupFee(area, feeCurrency);
+                    return <option key={area.destinationId} value={area.destinationId}>
+                      {area.label} · {amount ? pickupMoney.format(amount / 100) : pickupText.free}
+                    </option>;
+                  })}
+                </select>
+              </label>
+            )}
+
             {ticketPlan ? (
               <Card className="space-y-2 p-3" aria-live="polite">
                 {ticketQuote ? <>
@@ -864,7 +895,7 @@ const BookingSubmitDialog = ({
                       <span>{ticketMoney.format(item.subtotalInCents / 100)}</span>
                     </div>
                   ))}
-                  <div className="flex justify-between border-t pt-2 font-bold"><span>{t("total")}</span><span>{ticketMoney.format(ticketQuote.totalPriceInCents / 100)} · {ticketQuote.currency}</span></div>
+                  <div className="flex justify-between border-t pt-2 font-bold"><span>{pickup ? pickupText.subtotal : t("total")}</span><span>{ticketMoney.format(ticketQuote.totalPriceInCents / 100)} · {ticketQuote.currency}</span></div>
                 </> : <p>{invalidTickets}</p>}
               </Card>
             ) : groupPackage ? (
@@ -873,7 +904,7 @@ const BookingSubmitDialog = ({
                   <div>{paid} × {groupTotal % paid !== 0 && "≈ "}{ticketMoney.format(groupTotal / paid / 100)}</div>
                   {infants > 0 && <div>{t("infants")} ({infants}) · {t("free")}</div>}
                   <div className="flex justify-between border-t pt-2 font-bold">
-                    <span>{t("total")}</span><span>{ticketMoney.format(groupTotal / 100)} · {groupPackage.currency}</span>
+                    <span>{pickup ? pickupText.subtotal : t("total")}</span><span>{ticketMoney.format(groupTotal / 100)} · {groupPackage.currency}</span>
                   </div>
                 </>}
               </Card>
@@ -915,7 +946,7 @@ const BookingSubmitDialog = ({
                 )}
               </div>
               <div className="flex items-center justify-between border-t pt-2">
-                <span className="font-bold">{t("total")}</span>
+                <span className="font-bold">{pickup ? pickupText.subtotal : t("total")}</span>
                 <span className="font-bold">
                   {currencySymbol}
                   {totalPrice}
@@ -923,10 +954,23 @@ const BookingSubmitDialog = ({
               </div>
             </Card>}
 
+            {pickup && expectedPickupTotal && (!ticketPlan || ticketQuote) && groupTotal !== null && (
+              <Card className="space-y-2 p-3" aria-live="polite">
+                <div className="flex justify-between gap-3">
+                  <span>{pickupText.fee} · {pickup.label}</span>
+                  <span>{fee ? pickupMoney.format(fee / 100) : pickupText.free}</span>
+                </div>
+                <div className="flex justify-between border-t pt-2 font-bold">
+                  <span>{t("total")}</span><span>{pickupMoney.format(expectedPickupTotal.cents / 100)}</span>
+                </div>
+              </Card>
+            )}
+
+
             <DialogFooter>
               <Button
                 id={`book-trip-inside-dialog-id-${tripId}`}
-                disabled={isPending || groupTotal === null || (!!ticketPlan && !ticketQuote)}
+                disabled={isPending || groupTotal === null || (!!ticketPlan && !ticketQuote) || (!!availablePickupAreas.length && !pickup)}
                 type="submit"
                 className="w-full"
               >

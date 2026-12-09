@@ -1,3 +1,4 @@
+import type { AppLocale } from "@/lib/seo/alternates";
 import { groupCardPrice, groupPackageForLocale } from "@/lib/group-card-price";
 import { germanTripPage } from "@/lib/seo/german-content";
 import { AssetGallery } from "@/components/asset-gallery";
@@ -194,6 +195,7 @@ export default async function TripDetailsPage({
   const childPrice = trip.childTripPriceInCents / 100;
   const groupStartingPrice = groupCardPrice(trip, locale);
   const groupPackage = groupPackageForLocale(trip, locale);
+  const availablePickupAreas = await api.trip.pickupOptions({ tripId: trip.id, locale: locale as AppLocale });
 
   const amenities = [
     { title: "transfer", icon: Car },
@@ -538,6 +540,7 @@ export default async function TripDetailsPage({
                 adultPrice={adultPrice}
                 groupStartingPrice={groupStartingPrice}
                 groupPackage={groupPackage}
+                availablePickupAreas={availablePickupAreas}
                 partyPrices={trip.partyPricesInCents}
                 ticketPricing={trip.ticketPricing}
                 manualQuote={trip.manualQuote}
@@ -623,6 +626,7 @@ export default async function TripDetailsPage({
               adultPrice={adultPrice}
               groupStartingPrice={groupStartingPrice}
               groupPackage={groupPackage}
+              availablePickupAreas={availablePickupAreas}
               partyPrices={trip.partyPricesInCents}
               ticketPricing={trip.ticketPricing}
               manualQuote={trip.manualQuote}

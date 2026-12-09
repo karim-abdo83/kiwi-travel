@@ -1,4 +1,5 @@
 "use client";
+import { pickupLabels } from "@/lib/pickup-pricing";
 import {
   ArrowLeft,
   Calendar,
@@ -97,6 +98,8 @@ export function BookingDetails({ booking }: { booking: Booking }) {
   const adultTotal = adults * adultPrice;
   const childTotal = children * childPrice;
   const savedTickets = data.ticketPriceSnapshot;
+  const pickup = data.pickupSnapshot;
+  const pickupMoney = pickup && new Intl.NumberFormat(locale, { style: "currency", currency: pickup.currency });
   const savedMoney = savedTickets && new Intl.NumberFormat(locale, { style: "currency", currency: savedTickets.currency });
 
   const localeMap = {
@@ -206,12 +209,20 @@ export function BookingDetails({ booking }: { booking: Booking }) {
                     {t("totalPrice")}
                   </span>
                   <span className="font-bold">
-                    {savedTickets && savedMoney
+                    {pickupMoney && data.totalPriceInCents !== null
+                      ? pickupMoney.format(data.totalPriceInCents / 100)
+                      : savedTickets && savedMoney
                       ? savedMoney.format(savedTickets.totalPriceInCents / 100)
                       : `$${((data.totalPriceInCents ?? (data.adultPriceInCents * adults + data.childPriceInCents * children)) / 100).toFixed(2)}`}
                   </span>
                 </div>
                 <Separator />
+                {pickup && pickupMoney && (
+                  <div className="flex justify-between gap-3">
+                    <span>{pickupLabels(locale).area} · {pickup.label}</span>
+                    <span>{pickupMoney.format(pickup.feeInCents / 100)}</span>
+                  </div>
+                )}
                 {savedTickets && savedMoney ? (
                   <div className="space-y-1 text-sm">
                     {savedTickets.items.map((item) => (

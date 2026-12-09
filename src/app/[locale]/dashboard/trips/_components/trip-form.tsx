@@ -237,6 +237,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
       featuredOnHomepage: initialData?.featuredOnHomepage ?? false,
       manualQuote: initialData?.manualQuote ?? false,
       ticketPricing: initialData?.ticketPricing ?? null,
+      pickupAreas: initialData?.pickupAreas ?? [],
       partyPricesInCents: initialData?.partyPricesInCents ?? [],
       badge: initialData?.badge ?? null,
       isConfirmationRequired: initialData?.isConfirmationRequired || false,
@@ -1165,6 +1166,43 @@ export function TripForm({ initialData, id }: TripFormProps) {
               </FormItem>
             )}
           />
+
+          <FormField control={form.control} name="pickupAreas" render={({ field }) => {
+            const areas = field.value ?? [];
+            const primary = form.watch("destinationId");
+            if (!areas.length && form.watch("serviceFormat") !== "private" && !form.watch("isVip")) return <></>;
+            return (
+              <FormItem className="space-y-3 rounded-lg border p-4">
+                <FormLabel>Additional pickup areas</FormLabel>
+                <FormDescription>The primary destination is included. Additional fees apply once per group. Zero means free.</FormDescription>
+                <select className="w-full rounded-md border bg-background p-2" value=""
+                  onChange={(event) => {
+                    const destinationId = Number(event.target.value);
+                    if (destinationId && areas.length < 100) field.onChange([...areas, { destinationId, usdCents: 0, eurCents: 0 }]);
+                  }}>
+                  <option value="">Add an existing destination</option>
+                  {destinations?.filter(({ id }) => id !== primary && !areas.some((area) => area.destinationId === id))
+                    .map((item) => <option key={item.id} value={item.id}>{item.country.nameEn} · {item.nameEn}</option>)}
+                </select>
+                {areas.map((area, index) => (
+                  <div key={area.destinationId} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
+                    <span className="font-medium sm:col-span-2">
+                      {destinations?.find(({ id }) => id === area.destinationId)?.nameEn ?? area.destinationId}
+                    </span>
+                    {([["usdCents", "USD"], ["eurCents", "EUR"]] as const).map(([key, currency]) => (
+                      <label key={key} className="grid gap-1">Fee ({currency})
+                        <Input type="number" min={0} max={10000} step={0.01} value={area[key] / 100}
+                          onChange={(event) => field.onChange(areas.map((item, i) =>
+                            i === index ? { ...item, [key]: Math.round(Number(event.target.value) * 100) } : item))} />
+                      </label>
+                    ))}
+                    <Button type="button" variant="outline" onClick={() => field.onChange(areas.filter((_, i) => i !== index))}>Remove</Button>
+                  </div>
+                ))}
+                <FormMessage />
+              </FormItem>
+            );
+          }} />
 
           <FormField control={form.control} name="ticketPricing" render={({ field }) => (
             <FormItem>

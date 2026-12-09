@@ -1,3 +1,5 @@
+import { pickupOptions, pickupLabels, type PickupSnapshot } from "@/lib/pickup-pricing";
+import { privateToursEnabled } from "@/lib/private-tours";
 import { resolveBookingPricing } from "@/server/api/booking-pricing";
 import { mainImage } from "@/lib/utils";
 import {
@@ -33,6 +35,12 @@ const emailTransporter = nodemailer.createTransport({
     pass: env.EMAIL_SENDING_PASSWORD,
   },
 });
+
+function pickupTelegramLine(pickup: PickupSnapshot | null, locale: "ru" | "en") {
+  if (!pickup) return "";
+  const label = pickup.label.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return `\n📍 <b>${pickupLabels(locale).area}:</b> ${label} (${(pickup.feeInCents / 100).toFixed(2)} ${pickup.currency})`;
+}
 
 export const tripBookingRouter = createTRPCRouter({
   list: authProtectedProcedure.query(
@@ -83,7 +91,9 @@ export const tripBookingRouter = createTRPCRouter({
             locationEn: `${item.trip.destination.country.nameEn}, ${item.trip.destination.nameEn}`,
             locationRu: `${item.trip.destination.country.nameRu}, ${item.trip.destination.nameRu}`,
             price: Math.floor(item.trip.adultTripPriceInCents / 100),
-            ticketTotal: item.ticketPriceSnapshot ? {
+            ticketTotal: item.pickupSnapshot && item.totalPriceInCents !== null ? {
+              cents: item.totalPriceInCents, currency: item.pickupSnapshot.currency,
+            } : item.ticketPriceSnapshot ? {
               cents: item.ticketPriceSnapshot.totalPriceInCents,
               currency: item.ticketPriceSnapshot.currency,
             } : null,
@@ -157,6 +167,10 @@ export const tripBookingRouter = createTRPCRouter({
           manualQuote: true,
           ticketPricing: true,
         },
+        with: {
+          destination: true,
+          pickupAreas: { with: { destination: true } },
+        },
         where: ({ id }, { eq }) => eq(id, input.tripId),
       });
 
@@ -167,8 +181,11 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const { totalPriceInCents, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
-        resolveBookingPricing(trip, input, locale);
+      const pricingLocale = input.pricingLocale ?? locale;
+      const options = privateToursEnabled && (trip.serviceFormat === "private" || trip.isVip)
+        ? pickupOptions(trip.destination, trip.pickupAreas, pricingLocale) : [];
+      const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
+        resolveBookingPricing(trip, input, locale, options);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -204,6 +221,7 @@ export const tripBookingRouter = createTRPCRouter({
           userPhone: input.phone,
           userEmail: user.emailAddresses[0]!.emailAddress,
           totalPriceInCents,
+          pickupSnapshot,
           ticketPriceSnapshot,
           adultPriceInCents: adultUnitPrice,
           childPriceInCents: childUnitPrice,
@@ -235,7 +253,7 @@ export const tripBookingRouter = createTRPCRouter({
 👨 <b>Взрослые:</b> ${input.adultsCount}
 👧 <b>Дети:</b> ${input.childrenCount}
 👶 <b>Младенцы:</b> ${input.infantsCount}
-💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}
+💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "ru")}
 💳 <b>Оплата:</b> Наличные
 🔗 <a href="${bookingLink}">Открыть в админке</a>
 🌍 <a href="${tripLink}">Ссылка на тур</a>`;
@@ -253,7 +271,7 @@ export const tripBookingRouter = createTRPCRouter({
 👨 <b>Adults:</b> ${input.adultsCount}
 👧 <b>Children:</b> ${input.childrenCount}
 👶 <b>Infants:</b> ${input.infantsCount}
-💰 <b>Total:</b> ${currencySymbol}${telegramTotal}
+💰 <b>Total:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "en")}
 💳 <b>Payment:</b> Cash
 🔗 <a href="${bookingLink}">Open in dashboard</a>
 🌍 <a href="${tripLink}">Trip link</a>`;
@@ -290,6 +308,8 @@ export const tripBookingRouter = createTRPCRouter({
             infantsCount: input.infantsCount,
             totalAmount: emailTotal,
             currency: bookingCurrency,
+            pickup: pickupSnapshot,
+            pickupLabels: pickupLabels(locale),
             tripTitle: trip.titleEn,
             hotelNameAddress: input.hotelNameAddress,
             roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
@@ -341,6 +361,10 @@ export const tripBookingRouter = createTRPCRouter({
           manualQuote: true,
           ticketPricing: true,
         },
+        with: {
+          destination: true,
+          pickupAreas: { with: { destination: true } },
+        },
         where: ({ id }, { eq }) => eq(id, input.tripId),
       });
 
@@ -351,8 +375,11 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const { totalPriceInCents, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
-        resolveBookingPricing(trip, input, locale);
+      const pricingLocale = input.pricingLocale ?? locale;
+      const options = privateToursEnabled && (trip.serviceFormat === "private" || trip.isVip)
+        ? pickupOptions(trip.destination, trip.pickupAreas, pricingLocale) : [];
+      const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
+        resolveBookingPricing(trip, input, locale, options);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -382,6 +409,7 @@ export const tripBookingRouter = createTRPCRouter({
           userPhone: input.phone,
           userEmail: input.email,
           totalPriceInCents,
+          pickupSnapshot,
           ticketPriceSnapshot,
           adultPriceInCents: adultUnitPrice,
           childPriceInCents: childUnitPrice,
@@ -413,7 +441,7 @@ export const tripBookingRouter = createTRPCRouter({
 👨 <b>Взрослые:</b> ${input.adultsCount}
 👧 <b>Дети:</b> ${input.childrenCount}
 👶 <b>Младенцы:</b> ${input.infantsCount}
-💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}
+💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "ru")}
 💳 <b>Оплата:</b> Наличные
 🔗 <a href="${bookingLink}">Открыть в админке</a>
 🌍 <a href="${tripLink}">Ссылка на тур</a>`;
@@ -431,7 +459,7 @@ export const tripBookingRouter = createTRPCRouter({
 👨 <b>Adults:</b> ${input.adultsCount}
 👧 <b>Children:</b> ${input.childrenCount}
 👶 <b>Infants:</b> ${input.infantsCount}
-💰 <b>Total:</b> ${currencySymbol}${telegramTotal}
+💰 <b>Total:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "en")}
 💳 <b>Payment:</b> Cash
 🔗 <a href="${bookingLink}">Open in dashboard</a>
 🌍 <a href="${tripLink}">Trip link</a>`;
@@ -465,6 +493,8 @@ export const tripBookingRouter = createTRPCRouter({
             infantsCount: input.infantsCount,
             totalAmount: emailTotal,
             currency: bookingCurrency,
+            pickup: pickupSnapshot,
+            pickupLabels: pickupLabels(locale),
             tripTitle: trip.titleRu,
             hotelNameAddress: input.hotelNameAddress,
             roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
@@ -557,7 +587,7 @@ export const tripBookingRouter = createTRPCRouter({
   adminConfirmBooking: adminProcedure
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
-      const userEmailAddress = await ctx.db.transaction(async (tx) => {
+      const notificationBooking = await ctx.db.transaction(async (tx) => {
         await ctx.db
           .update(tripBooking)
           .set({
@@ -573,6 +603,7 @@ export const tripBookingRouter = createTRPCRouter({
             userId: true,
             userEmail: true,
             userName: true,
+            pickupSnapshot: true,
           },
         });
 
@@ -596,7 +627,7 @@ export const tripBookingRouter = createTRPCRouter({
           isCancelled: false,
         });
 
-        return booking.userEmail;
+        return booking;
       });
 
       const t = await getTranslations("General.bookingEmail.accepted");
@@ -613,6 +644,8 @@ export const tripBookingRouter = createTRPCRouter({
             bookingDate: "",
             numberOfPeople: 0,
             totalAmount: 0,
+            pickup: notificationBooking?.pickupSnapshot,
+            pickupLabels: pickupLabels(await getLocale()),
             tripTitle: "",
             hotelNameAddress: "",
             roomNumberOrSpecialRequests: "",
@@ -626,7 +659,7 @@ export const tripBookingRouter = createTRPCRouter({
 
       sendEmail({
         email,
-        to: userEmailAddress ?? "",
+        to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
       });
 
@@ -637,7 +670,7 @@ export const tripBookingRouter = createTRPCRouter({
   adminCancelBooking: adminProcedure
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
-      const userEmailAddress = await ctx.db.transaction(async (tx) => {
+      const notificationBooking = await ctx.db.transaction(async (tx) => {
         const booking = await tx.query.tripBooking.findFirst({
           where: ({ id }, { eq }) => eq(id, input),
           columns: {
@@ -646,6 +679,7 @@ export const tripBookingRouter = createTRPCRouter({
             userId: true,
             userEmail: true,
             userName: true,
+            pickupSnapshot: true,
           },
         });
 
@@ -683,7 +717,7 @@ export const tripBookingRouter = createTRPCRouter({
           isCancelled: true,
         });
 
-        return booking.userEmail;
+        return booking;
       });
 
       const t = await getTranslations("General.bookingEmail.rejected");
@@ -700,6 +734,8 @@ export const tripBookingRouter = createTRPCRouter({
             bookingDate: "",
             numberOfPeople: 0,
             totalAmount: 0,
+            pickup: notificationBooking?.pickupSnapshot,
+            pickupLabels: pickupLabels(await getLocale()),
             tripTitle: "",
             additionalNotes: "",
             adultsCount: 0,
@@ -711,7 +747,7 @@ export const tripBookingRouter = createTRPCRouter({
 
       sendEmail({
         email,
-        to: userEmailAddress ?? "",
+        to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
       });
 
@@ -722,7 +758,7 @@ export const tripBookingRouter = createTRPCRouter({
   adminMarkAsDoneBooking: adminProcedure
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
-      const userEmailAddress = await ctx.db.transaction(async (tx) => {
+      const notificationBooking = await ctx.db.transaction(async (tx) => {
         await ctx.db
           .update(tripBooking)
           .set({
@@ -738,6 +774,7 @@ export const tripBookingRouter = createTRPCRouter({
             userId: true,
             userEmail: true,
             userName: true,
+            pickupSnapshot: true,
           },
         });
 
@@ -760,7 +797,7 @@ export const tripBookingRouter = createTRPCRouter({
           tripTitleRu: trip.titleRu,
         });
 
-        return booking.userEmail;
+        return booking;
       });
 
       const t = await getTranslations("General.bookingEmail.completed");
@@ -777,6 +814,8 @@ export const tripBookingRouter = createTRPCRouter({
             bookingDate: "",
             numberOfPeople: 0,
             totalAmount: 0,
+            pickup: notificationBooking?.pickupSnapshot,
+            pickupLabels: pickupLabels(await getLocale()),
             tripTitle: "",
             additionalNotes: "",
             adultsCount: 0,
@@ -788,7 +827,7 @@ export const tripBookingRouter = createTRPCRouter({
 
       sendEmail({
         email,
-        to: userEmailAddress ?? "",
+        to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
       });
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/bookings/${input}`;

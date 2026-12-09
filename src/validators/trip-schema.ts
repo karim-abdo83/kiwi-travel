@@ -23,9 +23,24 @@ export const tripBadges = [
 export const maxPartyPriceTiers = 12;
 
 export function validateTripPrices(
-  values: { adultPrice: number; originalPrice?: number; englishAdultPrice?: number; serviceFormat?: string | null; isVip?: boolean; ticketPricing?: z.infer<typeof ticketPricingSchema> | null },
+  values: { destinationId: number; pickupAreas?: { destinationId: number }[]; partyPricesInCents?: number[]; adultPrice: number; originalPrice?: number; englishAdultPrice?: number; serviceFormat?: string | null; isVip?: boolean; ticketPricing?: z.infer<typeof ticketPricingSchema> | null },
   ctx: z.RefinementCtx,
 ) {
+  if (values.pickupAreas?.length) {
+    const ids = values.pickupAreas.map((area) => area.destinationId);
+    const pricing = values.ticketPricing;
+    const invalid = values.serviceFormat !== "private" && !values.isVip
+      ? "Pickup areas require a Private or VIP tour"
+      : ids.includes(values.destinationId) || new Set(ids).size !== ids.length
+        ? "Choose distinct pickup areas other than the primary destination"
+        : pricing?.ru && pricing.ru.currency !== "USD" || pricing?.enDe && pricing.enDe.currency !== "EUR"
+          ? "Pickup areas require a USD Russian plan and an EUR English/German plan when ticket plans are used"
+          : !pricing?.enDe && (values.englishAdultPrice === undefined ||
+              (!pricing?.package && !!values.partyPricesInCents?.length))
+            ? "Set an EUR ticket plan or Package Pricing for legacy group tiers, or an EUR base price for standard pricing"
+            : undefined;
+    if (invalid) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pickupAreas"], message: invalid });
+  }
   if (values.ticketPricing?.package) {
     if (values.serviceFormat !== "private" && !values.isVip) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ticketPricing", "package"], message: "Package Pricing requires a Private or VIP tour" });
@@ -90,6 +105,11 @@ export const tripFormSchema = z.object({
   ).max(maxPartyPriceTiers, `Enter at most ${maxPartyPriceTiers} USD party prices`).optional(),
   manualQuote: z.boolean().optional(),
   ticketPricing: ticketPricingSchema.nullable().optional(),
+  pickupAreas: z.array(z.object({
+    destinationId: z.number().int().positive(),
+    usdCents: z.number().int().min(0).max(1_000_000),
+    eurCents: z.number().int().min(0).max(1_000_000),
+  })).max(100).optional(),
   badge: z.enum(tripBadges).nullable().default(null),
   isConfirmationRequired: z.boolean().default(false),
   destinationId: z

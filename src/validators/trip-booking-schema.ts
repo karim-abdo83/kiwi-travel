@@ -28,6 +28,8 @@ const tripBookingFields = {
   attribution: z.string().max(10000).optional(),
   ticketSelection: ticketSelectionSchema.optional(),
   pricingLocale: z.enum(["en", "ru", "de", "tr"]).optional(),
+  pickupDestinationId: z.number().int().positive().optional(),
+  expectedPickupTotal: z.object({ currency: z.enum(["USD", "EUR"]), cents: z.number().int().nonnegative() }).optional(),
   expectedTicketTotal: z.object({ currency: z.enum(["USD", "EUR"]), cents: z.number().int().nonnegative() }).optional(),
 };
 

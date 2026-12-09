@@ -1,3 +1,4 @@
+import { pickupFee, pickupCurrency, type PickupOption } from "@/lib/pickup-pricing";
 import { groupPackageForLocale, type CardPricing } from "@/lib/group-card-price";
 import { partyPrice, privateToursEnabled } from "@/lib/private-tours";
 import { packageTotal, quoteTickets, ticketPlanForLocale } from "@/lib/ticket-pricing";
@@ -9,6 +10,7 @@ export function resolveBookingPricing(
   trip: CardPricing & { childTripPriceInCents: number },
   input: z.infer<typeof tripBookingFormSchema>,
   locale: string,
+  options: PickupOption[] = [],
 ) {
   const pricingLocale = input.pricingLocale ?? locale;
   const plan = ticketPlanForLocale(trip.ticketPricing, pricingLocale);
@@ -38,11 +40,30 @@ export function resolveBookingPricing(
     input.expectedTicketTotal.currency !== group?.currency)) {
     throw new TRPCError({ code: "CONFLICT", message: "The group price has changed. Refresh the page and check the new total." });
   }
-  const adultUnitPrice = groupTotal === undefined ? tier ?? trip.adultTripPriceInCents : Math.round(groupTotal / paid);
+  const currency = pickupCurrency(pricingLocale);
+  const adultBase = options.length && currency === "EUR" ? trip.englishAdultTripPriceInCents : trip.adultTripPriceInCents;
+  if (options.length && (!plan && !group && (adultBase === null || currency === "EUR" && tier !== undefined))) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Pickup pricing is unavailable in this currency." });
+  }
+  const adultUnitPrice = groupTotal === undefined ? tier ?? adultBase ?? trip.adultTripPriceInCents : Math.round(groupTotal / paid);
   const childUnitPrice = groupTotal === undefined ? tier ?? trip.childTripPriceInCents : adultUnitPrice;
   const totalPriceInCents = ticketPriceSnapshot?.totalPriceInCents ?? groupTotal ??
     (adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount);
-  const bookingCurrency = ticketPriceSnapshot?.currency ?? group?.currency ?? "USD";
+  const bookingCurrency = ticketPriceSnapshot?.currency ?? group?.currency ?? (options.length ? currency : "USD");
+  const option = options.find(({ destinationId }) => destinationId === input.pickupDestinationId);
+  const pickupSnapshot = option ? {
+    destinationId: option.destinationId, label: option.label,
+    feeInCents: pickupFee(option, currency), currency,
+  } : null;
+  if (options.length || input.pickupDestinationId !== undefined) {
+    if (!pickupSnapshot || bookingCurrency !== currency) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Select an available pickup area for this currency." });
+    }
+    if (input.expectedPickupTotal?.currency !== currency ||
+        input.expectedPickupTotal.cents !== totalPriceInCents + pickupSnapshot.feeInCents) {
+      throw new TRPCError({ code: "CONFLICT", message: "The pickup or booking price has changed. Refresh and check the total." });
+    }
+  }
   const packageSnapshot = groupTotal === undefined || !group ? null : {
     currency: group.currency, locale: pricingLocale, partySize: paid, people: paid + input.infantsCount,
     totalPriceInCents: groupTotal,
@@ -51,6 +72,6 @@ export function resolveBookingPricing(
         quantity: paid, unitPriceInCents: adultUnitPrice, subtotalInCents: groupTotal },
     ],
   };
-  return { totalPriceInCents, bookingCurrency, adultUnitPrice, childUnitPrice,
+  return { totalPriceInCents: totalPriceInCents + (pickupSnapshot?.feeInCents ?? 0), pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice,
     ticketPriceSnapshot: ticketPriceSnapshot ?? packageSnapshot, ticketPeople: ticketPriceSnapshot?.people };
 }

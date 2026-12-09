@@ -1,3 +1,4 @@
+import type { PickupSnapshot } from "@/lib/pickup-pricing";
 import {
   Html,
   Body,
@@ -28,6 +29,8 @@ interface BookingEmailProps {
     infantsCount: number;
     totalAmount: number;
     currency?: "USD" | "EUR";
+    pickup?: PickupSnapshot | null;
+    pickupLabels?: { area: string; fee: string };
     tripTitle: string;
     hotelNameAddress?: string;
     roomNumberOrSpecialRequests?: string;
@@ -52,6 +55,12 @@ export const BookingEmail = ({
       <Preview>{title}</Preview>
       <Body style={main}>
         <Container style={container}>
+          {bookingData.pickup && bookingData.pickupLabels && (
+            <Text>
+              {bookingData.pickupLabels.area}: {bookingData.pickup.label}<br />
+              {bookingData.pickupLabels.fee}: {(bookingData.pickup.feeInCents / 100).toFixed(2)} {bookingData.pickup.currency}
+            </Text>
+          )}
           {/* --- HEADER --- */}
           <Section style={headerSection}>
             <Row>
