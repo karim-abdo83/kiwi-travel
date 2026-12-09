@@ -41,7 +41,9 @@ const SHARED_FAQ_DESTINATION_SLUGS = new Set([
   "alanya-day-tours",
 ]);
 
-const GENERAL_DESTINATION_FAQS: Record<Locale, GeneralFaqItem[]> & { de?: GeneralFaqItem[] } = {
+const GENERAL_DESTINATION_FAQS: Record<Locale, GeneralFaqItem[]> & {
+  de?: GeneralFaqItem[];
+} = {
   en: [
     {
       category: "cancellation",
@@ -66,6 +68,32 @@ If a prepayment is required, the following conditions apply:
 - Late cancellations or no-shows: If you cancel at the time of the tour or do not inform us in advance, any prepaid amount is non-refundable.
 
 If you have any questions regarding cancellations or refunds, please contact our support team before booking. We will be happy to assist you.`,
+    },
+  ],
+  de: [
+    {
+      category: "cancellation",
+      question: "Welche Stornierungsbedingungen gelten?",
+      answer: `Bei Karim Tour möchten wir möglichst flexible Stornierungsbedingungen anbieten. Die meisten Ausflüge können bis zu 12 Stunden vor Abfahrt kostenlos storniert werden.
+
+Für einige Leistungen gilt eine längere Frist:
+- Flüge und Ausflüge mit Flug
+- Ausflüge in andere Länder
+- Private Ausflüge
+
+Für diese Leistungen muss die Stornierung mindestens 48 Stunden vor der geplanten Abfahrt beantragt werden.`,
+    },
+    {
+      category: "refund",
+      question: "Welche Erstattungsbedingungen gelten?",
+      answer: `Bei rund 90 % unserer Ausflüge ist keine Vorauszahlung erforderlich. Sie bezahlen am Tag des Ausflugs.
+
+Wenn eine Vorauszahlung erforderlich ist, gelten folgende Bedingungen:
+- Flugtickets: Wurde das Ticket bereits ausgestellt, richtet sich die Erstattung nach den Stornierungsbedingungen der Fluggesellschaft.
+- Auslandsreisen: Wenn Ihr Platz bereits bei unseren Partnern reserviert wurde, kann eine Stornierungsgebühr von bis zu 20 % anfallen.
+- Kurzfristige Stornierungen oder Nichterscheinen: Wenn Sie zum vorgesehenen Ausflugsbeginn stornieren oder uns vorher nicht informieren, ist die Vorauszahlung nicht erstattungsfähig.
+
+Bei Fragen zu Stornierungen oder Erstattungen hilft Ihnen unser Kundenservice vor der Buchung gerne weiter.`,
     },
   ],
   ru: [
@@ -132,10 +160,18 @@ const GENERAL_FAQ_CATEGORY_PATTERNS: Record<
   },
 };
 
-const appendGeneralFaqs = (faq: FaqItem[], locale: ContentLocale): FaqItem[] => {
-  const patterns = GENERAL_FAQ_CATEGORY_PATTERNS[GENERAL_DESTINATION_FAQS[locale] ? locale : "en"];
+const appendGeneralFaqs = (
+  faq: FaqItem[],
+  locale: ContentLocale,
+): FaqItem[] => {
+  const patterns =
+    GENERAL_FAQ_CATEGORY_PATTERNS[
+      GENERAL_DESTINATION_FAQS[locale] ? locale : "en"
+    ];
   const existingQuestions = faq.map((item) => item.question);
-  const generalFaqs = (GENERAL_DESTINATION_FAQS[locale] ?? GENERAL_DESTINATION_FAQS.en).filter(
+  const generalFaqs = (
+    GENERAL_DESTINATION_FAQS[locale] ?? GENERAL_DESTINATION_FAQS.en
+  ).filter(
     ({ category }) =>
       !existingQuestions.some((question) => patterns[category].test(question)),
   );
@@ -146,8 +182,12 @@ const appendGeneralFaqs = (faq: FaqItem[], locale: ContentLocale): FaqItem[] => 
   ];
 };
 
-export const PAGE_INTROS: Record<PageSlug, Record<Locale, string> & { de?: string }> = {
+export const PAGE_INTROS: Record<
+  PageSlug,
+  Record<Locale, string> & { de?: string }
+> = {
   "sharm-el-sheikh-day-tours": {
+    de: `Bei Tagesausflügen ab Scharm El-Scheich können Sie Ägypten bequem entdecken. Freuen Sie sich auf Bootsfahrten auf dem Roten Meer, Tauchausflüge, Wüstensafaris auf dem Sinai und Kulturreisen nach Kairo, Luxor, Jerusalem und Petra.`,
     ru: `Экскурсии из Шарм-эль-Шейха — это лучший способ открыть для себя Египет ярко и комфортно. Мы предлагаем морские прогулки по Красному морю, сафари по Синаю, дайвинг и исторические поездки в Каир, Луксор, Иерусалим и Петру.`,
     en: `Sharm El Sheikh Day Tours are the perfect way to explore Egypt in comfort. Enjoy Red Sea cruises, diving, Sinai desert safaris, and cultural trips to Cairo, Luxor, Jerusalem, and Petra.`,
     tr: `Şarm El-Şeyh turları, Mısır’ı konforlu keşfetmenin yoludur. Kızıldeniz tekne turları, dalış, Sina safarileri ve Kahire, Luksor, Kudüs ile Petra gezileri sunuyoruz.`,
@@ -251,6 +291,49 @@ export const GLOBAL_EXTRA_CONTENT: Record<
           question: "What is the best time for diving and snorkeling?",
           answer:
             "The Red Sea is great year-round, but water visibility is best from April to October. Wetsuits are provided during winter months.",
+        },
+      ],
+    },
+    de: {
+      sections: [
+        {
+          title: "Warum bei uns in Scharm El-Scheich buchen?",
+          items: [
+            "Lizenzierte, mehrsprachige Reiseleitung",
+            "Versicherung inklusive",
+            "Transfer direkt ab und bis zum Hotel",
+            "Bestpreisgarantie",
+          ],
+        },
+      ],
+      faq: [
+        {
+          question: "Brauche ich für Ausflüge ab Scharm El-Scheich ein Visum?",
+          answer:
+            "Für Bootsausflüge und Wüstensafaris genügt der kostenlose Einreisestempel „Sinai Only“. Für Ausflüge nach Kairo oder Luxor benötigen Sie ein reguläres ägyptisches Visum. Wir helfen Ihnen gerne bei der Beantragung.",
+        },
+        {
+          question:
+            "Ist ein Ausflug von Scharm El-Scheich nach Jerusalem oder Petra sicher?",
+          answer:
+            "Ja, diese Tagesausflüge unterliegen strengen Vorschriften. Wir übernehmen die Grenzformalitäten und sorgen für professionelle Reiseleitung und sichere Beförderung.",
+        },
+        {
+          question:
+            "Wie kann ich einen Ausflug buchen und welche Zahlungsmöglichkeiten gibt es?",
+          answer:
+            "Sie können bequem über unsere Website buchen. Am Tag des Ausflugs akzeptieren wir Bargeld in USD, EUR, GBP und EGP. Private VIP-Buchungen können Sie online bezahlen.",
+        },
+        {
+          question:
+            "Sind Flughafentransfers und die Abholung vom Hotel inbegriffen?",
+          answer:
+            "Bei allen Tagesausflügen sind die Hin- und Rückfahrt ab jedem Hotel in Scharm El-Scheich ohne Aufpreis inbegriffen.",
+        },
+        {
+          question: "Wann ist die beste Zeit zum Tauchen und Schnorcheln?",
+          answer:
+            "Das Rote Meer eignet sich das ganze Jahr über zum Tauchen und Schnorcheln. Die beste Sicht unter Wasser haben Sie von April bis Oktober. In den Wintermonaten stellen wir Neoprenanzüge zur Verfügung.",
         },
       ],
     },
@@ -679,20 +762,22 @@ export const getPageExtraContent = ({
   const page = GLOBAL_EXTRA_CONTENT[slug as PageSlug];
   const content = page?.[resolvedLocale] || page?.en;
   const shouldAppendGeneralFaqs = SHARED_FAQ_DESTINATION_SLUGS.has(slug);
+  const faqLocale =
+    resolvedLocale === "de" && slug !== "sharm-el-sheikh-day-tours"
+      ? "en"
+      : resolvedLocale;
 
   if (!content) {
     return {
       sections: [],
-      faq: shouldAppendGeneralFaqs
-        ? appendGeneralFaqs([], resolvedLocale)
-        : [],
+      faq: shouldAppendGeneralFaqs ? appendGeneralFaqs([], faqLocale) : [],
     };
   }
 
   return {
     ...content,
     faq: shouldAppendGeneralFaqs
-      ? appendGeneralFaqs(content.faq, resolvedLocale)
+      ? appendGeneralFaqs(content.faq, faqLocale)
       : content.faq,
   };
 };
