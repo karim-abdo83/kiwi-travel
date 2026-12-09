@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
 import { partyPrice, privateTourLabels, privateToursEnabled, quoteLabel } from "@/lib/private-tours";
-import { quoteTickets, ticketPlanForLocale, type TicketPlan, type TicketPricing, type TicketSelection } from "@/lib/ticket-pricing";
+import { packageTotal, quoteTickets, type GroupPackage, ticketPlanForLocale, type TicketPlan, type TicketPricing, type TicketSelection } from "@/lib/ticket-pricing";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -73,6 +73,7 @@ interface BookingFormProps {
   reviewsValue: number;
   adultPrice: number;
   groupStartingPrice: ReturnType<typeof groupCardPrice>;
+  groupPackage?: GroupPackage;
   originalPrice?: number | null;
   childAge: string;
   infantAge: string;
@@ -91,6 +92,7 @@ const BookingForm = ({
   reviewsValue,
   adultPrice,
   groupStartingPrice,
+  groupPackage,
   originalPrice,
   childPrice,
   childAge,
@@ -193,6 +195,7 @@ const BookingForm = ({
         <div className="space-y-3 px-6">
           {!(privateToursEnabled && manualQuote) && <BookingSubmitDialog
             ticketPlan={ticketPlan}
+            groupPackage={groupPackage}
             partyPrices={privateToursEnabled ? partyPrices : []}
             confirmation={confirmation}
             mappedDays={mappedDays}
@@ -301,6 +304,7 @@ const BookingForm = ({
 
 interface BookingSubmitDialog {
   ticketPlan?: TicketPlan;
+  groupPackage?: GroupPackage;
   partyPrices: number[];
   confirmation: boolean;
   mappedDays: number[];
@@ -315,6 +319,7 @@ interface BookingSubmitDialog {
 
 const BookingSubmitDialog = ({
   ticketPlan,
+  groupPackage,
   partyPrices,
   confirmation,
   mappedDays,
@@ -331,8 +336,8 @@ const BookingSubmitDialog = ({
   const [open, setOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [ticketSelection, setTicketSelection] = useState<TicketSelection>({});
-  const ticketQuote = ticketPlan ? quoteTickets(ticketPlan, ticketSelection, locale) : null;
-  const ticketMoney = new Intl.NumberFormat(locale, { style: "currency", currency: ticketPlan?.currency ?? "USD" });
+  const ticketQuote = ticketPlan ? quoteTickets(ticketPlan, ticketSelection, locale, groupPackage) : null;
+  const ticketMoney = new Intl.NumberFormat(locale, { style: "currency", currency: groupPackage?.currency ?? ticketPlan?.currency ?? "USD" });
   const invalidTickets = ({ ru: "Выберите доступное количество билетов.", de: "Wählen Sie eine verfügbare Ticketanzahl.", en: "Select an available number of tickets." } as Record<string, string>)[locale] ?? "Select an available number of tickets.";
 
   const { toast } = useToast();
@@ -398,20 +403,24 @@ const BookingSubmitDialog = ({
   const infants = form.watch("infantsCount") || 0;
 
   // Calculate total price based on traveler types
-  const tier = partyPrice(partyPrices, adults, children, infants);
+  const paid = adults + children;
+  const groupTotal = groupPackage && !ticketPlan ? packageTotal(groupPackage, paid, paid + infants) : undefined;
+  const tier = groupPackage ? undefined : partyPrice(partyPrices, adults, children, infants);
   const adultUnit = tier === undefined ? adultPrice : tier / 100;
   const childUnit = tier === undefined ? (childPrice ?? 0) : tier / 100;
   const adultTotal = adultUnit * adults;
   const childTotal = childUnit * children;
   const totalPrice = (adultTotal + childTotal).toFixed(2);
   const currencySymbol = partyPrices.length === 0 && (locale === "en" || locale === "de") ? "€" : "$";
+  const expectedGroupTotal = typeof groupTotal === "number" && groupPackage
+    ? { cents: groupTotal, currency: groupPackage.currency } : undefined;
 
   const handleIncreaseCount = (
     field: "adultsCount" | "childrenCount" | "infantsCount",
   ) => {
     const current = form.getValues(field) || 0;
-    const max = 10;
-    if (current < max && (!partyPrices.length || adults + children + infants < partyPrices.length)) {
+    const max = groupPackage?.capacity ?? 10;
+    if (current < max && (groupPackage ? adults + children + infants < groupPackage.capacity : !partyPrices.length || adults + children + infants < partyPrices.length)) {
       form.setValue(field, current + 1, { shouldValidate: true });
     }
   };
@@ -427,7 +436,7 @@ const BookingSubmitDialog = ({
   };
 
   function onSubmit(data: TripBookingFormValues) {
-    if (isPending || (ticketPlan && !ticketQuote)) return;
+    if (isPending || groupTotal === null || (ticketPlan && !ticketQuote)) return;
 
     if (!isSignedIn && !data.email) {
       form.setError("email", {
@@ -443,6 +452,7 @@ const BookingSubmitDialog = ({
       tripId,
       email: data.email || "",
       attribution: serializeAttribution(),
+      ...(expectedGroupTotal ? { expectedTicketTotal: expectedGroupTotal, pricingLocale: locale as "ru" | "en" | "de" | "tr" } : {}),
       ...(ticketQuote ? {
         ticketSelection,
         expectedTicketTotal: { currency: ticketQuote.currency, cents: ticketQuote.totalPriceInCents },
@@ -705,7 +715,7 @@ const BookingSubmitDialog = ({
                             size="sm"
                             className="h-7 w-7 p-0"
                             onClick={() => handleIncreaseCount("adultsCount")}
-                            disabled={field.value >= 10}
+                            disabled={field.value >= (groupPackage?.capacity ?? 10) || !!groupPackage && paid + infants >= groupPackage.capacity}
                           >
                             +
                           </Button>
@@ -768,7 +778,7 @@ const BookingSubmitDialog = ({
                               onClick={() =>
                                 handleIncreaseCount("childrenCount")
                               }
-                              disabled={field.value >= 10}
+                              disabled={field.value >= (groupPackage?.capacity ?? 10) || !!groupPackage && paid + infants >= groupPackage.capacity}
                             >
                               +
                             </Button>
@@ -832,7 +842,7 @@ const BookingSubmitDialog = ({
                               onClick={() =>
                                 handleIncreaseCount("infantsCount")
                               }
-                              disabled={field.value >= 10}
+                              disabled={field.value >= (groupPackage?.capacity ?? 10) || !!groupPackage && paid + infants >= groupPackage.capacity}
                             >
                               +
                             </Button>
@@ -850,12 +860,22 @@ const BookingSubmitDialog = ({
                 {ticketQuote ? <>
                   {ticketQuote.items.map((item) => (
                     <div key={item.id} className="flex justify-between gap-3">
-                      <span>{item.label} ({item.quantity}) × {ticketMoney.format(item.unitPriceInCents / 100)}</span>
+                      <span>{item.label} ({item.quantity}) × {item.unitPriceInCents * item.quantity !== item.subtotalInCents && "≈ "}{ticketMoney.format(item.unitPriceInCents / 100)}</span>
                       <span>{ticketMoney.format(item.subtotalInCents / 100)}</span>
                     </div>
                   ))}
                   <div className="flex justify-between border-t pt-2 font-bold"><span>{t("total")}</span><span>{ticketMoney.format(ticketQuote.totalPriceInCents / 100)} · {ticketQuote.currency}</span></div>
                 </> : <p>{invalidTickets}</p>}
+              </Card>
+            ) : groupPackage ? (
+              <Card className="space-y-2 p-3" aria-live="polite">
+                {groupTotal == null ? <p>{invalidTickets}</p> : <>
+                  <div>{paid} × {groupTotal % paid !== 0 && "≈ "}{ticketMoney.format(groupTotal / paid / 100)}</div>
+                  {infants > 0 && <div>{t("infants")} ({infants}) · {t("free")}</div>}
+                  <div className="flex justify-between border-t pt-2 font-bold">
+                    <span>{t("total")}</span><span>{ticketMoney.format(groupTotal / 100)} · {groupPackage.currency}</span>
+                  </div>
+                </>}
               </Card>
             ) : <Card className="space-y-2 p-3">
               <div className="space-y-1 text-sm">
@@ -906,7 +926,7 @@ const BookingSubmitDialog = ({
             <DialogFooter>
               <Button
                 id={`book-trip-inside-dialog-id-${tripId}`}
-                disabled={isPending || (!!ticketPlan && !ticketQuote)}
+                disabled={isPending || groupTotal === null || (!!ticketPlan && !ticketQuote)}
                 type="submit"
                 className="w-full"
               >

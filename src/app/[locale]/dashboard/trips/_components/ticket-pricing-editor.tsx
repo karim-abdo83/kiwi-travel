@@ -7,24 +7,69 @@ import type { TicketCategory, TicketPlan, TicketPricing } from "@/lib/ticket-pri
 
 const languages = { ru: ["ru"], enDe: ["en", "de"] } as const;
 
-export function TicketPricingEditor({ value, onChange }: {
+export function TicketPricingEditor({ value, onChange, privateOrVip, adultPrice, englishAdultPrice }: {
   value: TicketPricing | null | undefined;
   onChange: (value: TicketPricing | null) => void;
+  privateOrVip: boolean;
+  adultPrice: number;
+  englishAdultPrice?: number;
 }) {
-  const [tab, setTab] = useState<keyof TicketPricing>("ru");
+  const [tab, setTab] = useState<"ru" | "enDe">("ru");
   const plan = value?.[tab];
   const update = (plan: TicketPlan | undefined) => {
     const next = { ...value, [tab]: plan };
-    onChange(next.ru || next.enDe ? next : null);
+    onChange(next.ru || next.enDe || next.package ? next : null);
   };
   const updateCategory = (index: number, category: TicketCategory) => {
     if (!plan) return;
     update({ ...plan, categories: plan.categories.map((item, i) => i === index ? category : item) });
   };
 
+  const group = value?.package;
+  const updatePackage = (settings: TicketPricing["package"]) => {
+    const next = { ...value, package: settings };
+    onChange(next.ru || next.enDe || next.package ? next : null);
+  };
+
   return (
     <section className="space-y-4 rounded-lg border p-4">
       <h3 className="font-semibold">Ticket pricing</h3>
+      {(privateOrVip || group) && (
+        <fieldset className="space-y-3 rounded-md border p-3">
+          <legend className="px-1 font-medium">Private &amp; VIP pricing mode</legend>
+          <label className="grid gap-1">Calculation
+            <select className="rounded border bg-background p-2" value={group ? "package" : "tiered"}
+              onChange={(event) => updatePackage(event.target.value === "package"
+                ? { included: 1, capacity: 10, extraUsd: 0, extraEur: 0 } : undefined)}>
+              <option value="tiered">Existing pricing (including tiered)</option>
+              <option value="package">Package Pricing</option>
+            </select>
+          </label>
+          {group && (
+            <>
+              <p className="text-sm text-muted-foreground">
+                The package uses the existing base-price fields above. USD {adultPrice || "—"} · EUR {englishAdultPrice ?? "—"}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {([
+                  ["included", "Participants included", 1, 1, 50],
+                  ["capacity", "Maximum participant capacity", 1, 1, 50],
+                  ["extraUsd", "Additional participant (USD)", 0.01, 0.01, 10_000],
+                  ["extraEur", "Additional participant (EUR)", 0.01, 0.01, 10_000],
+                ] as const).map(([key, label, min, step, max]) => (
+                  <label key={key} className="grid gap-1">{label}
+                    <Input type="number" min={min} step={step} max={max} value={group[key]}
+                      onChange={(event) => updatePackage({ ...group, [key]: Number(event.target.value) })} />
+                  </label>
+                ))}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                In a ticket plan, the By group size category uses the package. Fixed and free tickets retain their prices.
+              </p>
+            </>
+          )}
+        </fieldset>
+      )}
       <div className="flex flex-wrap gap-2" aria-label="Pricing language">
         <Button type="button" variant={tab === "ru" ? "default" : "outline"} aria-pressed={tab === "ru"} onClick={() => setTab("ru")}>Русский</Button>
         <Button type="button" variant={tab === "enDe" ? "default" : "outline"} aria-pressed={tab === "enDe"} onClick={() => setTab("enDe")}>English / Deutsch</Button>

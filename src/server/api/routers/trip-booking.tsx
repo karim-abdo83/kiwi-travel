@@ -1,5 +1,4 @@
-import { partyPrice, privateToursEnabled } from "@/lib/private-tours";
-import { quoteTickets, ticketPlanForLocale } from "@/lib/ticket-pricing";
+import { resolveBookingPricing } from "@/server/api/booking-pricing";
 import { mainImage } from "@/lib/utils";
 import {
   confirmNotification,
@@ -152,6 +151,9 @@ export const tripBookingRouter = createTRPCRouter({
           childTripPriceInCents: true,
           isConfirmationRequired: true,
           partyPricesInCents: true,
+          englishAdultTripPriceInCents: true,
+          serviceFormat: true,
+          isVip: true,
           manualQuote: true,
           ticketPricing: true,
         },
@@ -165,28 +167,8 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const pricingLocale = input.pricingLocale ?? locale;
-      const plan = ticketPlanForLocale(trip.ticketPricing, pricingLocale);
-      const ticketPriceSnapshot = plan && input.ticketSelection
-        ? quoteTickets(plan, input.ticketSelection, pricingLocale)
-        : null;
-      if ((plan && !ticketPriceSnapshot) || (!plan && input.ticketSelection)) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid ticket selection or missing group price." });
-      }
-      if (ticketPriceSnapshot && (input.expectedTicketTotal?.currency !== ticketPriceSnapshot.currency ||
-        input.expectedTicketTotal.cents !== ticketPriceSnapshot.totalPriceInCents)) {
-        throw new TRPCError({ code: "CONFLICT", message: "Ticket prices have changed. Refresh the page and check the new total." });
-      }
-      const tier = privateToursEnabled && !plan
-        ? partyPrice(trip.partyPricesInCents, input.adultsCount, input.childrenCount, input.infantsCount)
-        : undefined;
-      if (privateToursEnabled && (trip.manualQuote || (!plan && trip.partyPricesInCents.length && tier === undefined))) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "This party size or pricing option cannot be booked online." });
-      }
-      const adultUnitPrice = tier ?? trip.adultTripPriceInCents;
-      const childUnitPrice = tier ?? trip.childTripPriceInCents;
-      const totalPriceInCents = ticketPriceSnapshot?.totalPriceInCents ?? (adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount);
-      const bookingCurrency = ticketPriceSnapshot?.currency ?? "USD";
+      const { totalPriceInCents, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
+        resolveBookingPricing(trip, input, locale);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -225,9 +207,9 @@ export const tripBookingRouter = createTRPCRouter({
           ticketPriceSnapshot,
           adultPriceInCents: adultUnitPrice,
           childPriceInCents: childUnitPrice,
-          adultsCount: ticketPriceSnapshot?.people ?? input.adultsCount,
-          childrenCount: ticketPriceSnapshot ? 0 : input.childrenCount,
-          infantsCount: ticketPriceSnapshot ? 0 : input.infantsCount,
+          adultsCount: ticketPeople ?? input.adultsCount,
+          childrenCount: ticketPeople === undefined ? input.childrenCount : 0,
+          infantsCount: ticketPeople === undefined ? input.infantsCount : 0,
           tripId: input.tripId,
           bookingDate: input.date,
           status: trip.isConfirmationRequired ? "pending" : "accepted",
@@ -353,6 +335,9 @@ export const tripBookingRouter = createTRPCRouter({
           childTripPriceInCents: true,
           isConfirmationRequired: true,
           partyPricesInCents: true,
+          englishAdultTripPriceInCents: true,
+          serviceFormat: true,
+          isVip: true,
           manualQuote: true,
           ticketPricing: true,
         },
@@ -366,28 +351,8 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const pricingLocale = input.pricingLocale ?? locale;
-      const plan = ticketPlanForLocale(trip.ticketPricing, pricingLocale);
-      const ticketPriceSnapshot = plan && input.ticketSelection
-        ? quoteTickets(plan, input.ticketSelection, pricingLocale)
-        : null;
-      if ((plan && !ticketPriceSnapshot) || (!plan && input.ticketSelection)) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid ticket selection or missing group price." });
-      }
-      if (ticketPriceSnapshot && (input.expectedTicketTotal?.currency !== ticketPriceSnapshot.currency ||
-        input.expectedTicketTotal.cents !== ticketPriceSnapshot.totalPriceInCents)) {
-        throw new TRPCError({ code: "CONFLICT", message: "Ticket prices have changed. Refresh the page and check the new total." });
-      }
-      const tier = privateToursEnabled && !plan
-        ? partyPrice(trip.partyPricesInCents, input.adultsCount, input.childrenCount, input.infantsCount)
-        : undefined;
-      if (privateToursEnabled && (trip.manualQuote || (!plan && trip.partyPricesInCents.length && tier === undefined))) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "This party size or pricing option cannot be booked online." });
-      }
-      const adultUnitPrice = tier ?? trip.adultTripPriceInCents;
-      const childUnitPrice = tier ?? trip.childTripPriceInCents;
-      const totalPriceInCents = ticketPriceSnapshot?.totalPriceInCents ?? (adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount);
-      const bookingCurrency = ticketPriceSnapshot?.currency ?? "USD";
+      const { totalPriceInCents, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
+        resolveBookingPricing(trip, input, locale);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -420,9 +385,9 @@ export const tripBookingRouter = createTRPCRouter({
           ticketPriceSnapshot,
           adultPriceInCents: adultUnitPrice,
           childPriceInCents: childUnitPrice,
-          adultsCount: ticketPriceSnapshot?.people ?? input.adultsCount,
-          childrenCount: ticketPriceSnapshot ? 0 : input.childrenCount,
-          infantsCount: ticketPriceSnapshot ? 0 : input.infantsCount,
+          adultsCount: ticketPeople ?? input.adultsCount,
+          childrenCount: ticketPeople === undefined ? input.childrenCount : 0,
+          infantsCount: ticketPeople === undefined ? input.infantsCount : 0,
           tripId: input.tripId,
           bookingDate: input.date,
           status: trip.isConfirmationRequired ? "pending" : "accepted",

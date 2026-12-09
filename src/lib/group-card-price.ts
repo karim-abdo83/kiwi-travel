@@ -1,5 +1,5 @@
 import { privateToursEnabled } from "./private-tours";
-import { ticketPlanForLocale, type TicketPricing } from "./ticket-pricing";
+import { ticketPlanForLocale, type GroupPackage, type TicketPricing } from "./ticket-pricing";
 
 export type CardPricing = {
   serviceFormat: "group" | "private" | null;
@@ -22,14 +22,25 @@ export function configuredPrivateBasePrice(trip: CardPricing, locale: string) {
   return { currency: usesEnglishPrice ? "EUR" : "USD", cents } as const;
 }
 
+export function groupPackageForLocale(trip: CardPricing, locale: string): GroupPackage | undefined {
+  const settings = trip.ticketPricing?.package;
+  if (!settings || !isPrivateTourPricing(trip)) return undefined;
+  const base = configuredPrivateBasePrice(trip, locale);
+  if (!base) return undefined;
+  return {
+    included: settings.included, capacity: settings.capacity, currency: base.currency,
+    baseCents: base.cents, extraCents: Math.round((base.currency === "EUR" ? settings.extraEur : settings.extraUsd) * 100),
+  };
+}
+
 export function groupCardPrice(trip: CardPricing, locale: string) {
   if (!isPrivateTourPricing(trip)) return null;
   if (trip.manualQuote) return { kind: "quote" } as const;
 
   const plan = ticketPlanForLocale(trip.ticketPricing, locale);
-  const groupPriced = plan
+  const groupPriced = trip.ticketPricing?.package || (plan
     ? plan.categories.some(({ rate }) => rate.kind === "tiered")
-    : trip.partyPricesInCents.length > 0;
+    : trip.partyPricesInCents.length > 0);
   if (!groupPriced) return null;
 
   const base = configuredPrivateBasePrice(trip, locale);

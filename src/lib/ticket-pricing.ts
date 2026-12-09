@@ -49,9 +49,34 @@ function planWithNames(languages: readonly ("ru" | "en" | "de")[]) {
   });
 }
 
+const packagePricingSchema = z.object({
+  included: z.number().int().min(1).max(50),
+  capacity: z.number().int().min(1).max(50),
+  extraUsd: price,
+  extraEur: price,
+}).refine((value) => value.capacity >= value.included, {
+  path: ["capacity"], message: "Maximum capacity must cover the included participants",
+});
+
 export const ticketPricingSchema = z.object({
+  package: packagePricingSchema.optional(),
   ru: planWithNames(["ru"]).optional(),
   enDe: planWithNames(["en", "de"]).optional(),
+}).superRefine((value, ctx) => {
+  if (!value.package) return;
+  for (const key of ["ru", "enDe"] as const) {
+    const plan = value[key];
+    if (!plan) continue;
+    if (plan.currency !== (key === "ru" ? "USD" : "EUR")) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key, "currency"],
+        message: "Package Pricing uses USD for Russian and EUR for English/German" });
+    }
+    const tiered = plan.categories.filter(({ rate }) => rate.kind === "tiered");
+    if (tiered.length !== 1 || !tiered[0]?.countsForPricing || !tiered[0]?.countsForCapacity) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key, "categories"],
+        message: "Package Pricing requires one By group size category that counts for pricing and capacity. Fixed and free categories can remain separate." });
+    }
+  }
 });
 export const ticketSelectionSchema = z.record(z.string().uuid(), z.number().int().min(0).max(50));
 export type TicketPricing = z.infer<typeof ticketPricingSchema>;
@@ -63,7 +88,16 @@ export function ticketPlanForLocale(pricing: TicketPricing | null | undefined, l
   return locale === "ru" ? pricing?.ru : locale === "en" || locale === "de" ? pricing?.enDe : undefined;
 }
 
-export function quoteTickets(plan: TicketPlan, selection: TicketSelection, locale: string) {
+export type GroupPackage = {
+  included: number; capacity: number; extraCents: number; baseCents: number; currency: "USD" | "EUR";
+};
+
+export function packageTotal(group: GroupPackage, paid: number, capacityUsed: number) {
+  if (paid < 1 || capacityUsed > group.capacity) return null;
+  return group.baseCents + Math.max(paid - group.included, 0) * group.extraCents;
+}
+
+export function quoteTickets(plan: TicketPlan, selection: TicketSelection, locale: string, group?: GroupPackage) {
   const ids = new Set(plan.categories.map(({ id }) => id));
   if (Object.entries(selection).some(([id, count]) => !ids.has(id) || !Number.isInteger(count) || count < 0 || count > 50)) return null;
   let partySize = 0;
@@ -75,7 +109,8 @@ export function quoteTickets(plan: TicketPlan, selection: TicketSelection, local
     if (category.countsForPricing) partySize += count;
     if (category.countsForCapacity) capacity += count;
   }
-  if (people < 1 || people > 100 || capacity > plan.capacity) return null;
+  if (people < 1 || people > 100 || capacity > (group?.capacity ?? plan.capacity)) return null;
+  if (group && !plan.categories.some(({ id, rate }) => rate.kind === "tiered" && selection[id])) return null;
   const items = [];
   let totalPriceInCents = 0;
   for (const category of plan.categories) {
@@ -83,13 +118,14 @@ export function quoteTickets(plan: TicketPlan, selection: TicketSelection, local
     if (!quantity) continue;
     const { rate, labels } = category;
     const price = rate.kind === "free" ? 0 : rate.kind === "fixed" ? rate.price : rate.prices[partySize - 1];
-    if (price === undefined) return null;
-    const unitPriceInCents = Math.round(price * 100);
-    const subtotalInCents = unitPriceInCents * quantity;
+    const packageSubtotal = group && rate.kind === "tiered" ? packageTotal(group, quantity, capacity) : undefined;
+    if (packageSubtotal === null || (packageSubtotal === undefined && price === undefined)) return null;
+    const subtotalInCents = packageSubtotal ?? Math.round(price! * 100) * quantity;
+    const unitPriceInCents = Math.round(subtotalInCents / quantity);
     totalPriceInCents += subtotalInCents;
     items.push({ id: category.id, labels, label: labels[locale as keyof typeof labels] ?? labels.en ?? labels.ru ?? labels.de ?? "", quantity, unitPriceInCents, subtotalInCents });
   }
-  return { currency: plan.currency, locale, partySize, people, totalPriceInCents, items };
+  return { currency: group?.currency ?? plan.currency, locale, partySize, people, totalPriceInCents, items };
 }
 
 export type TicketQuote = NonNullable<ReturnType<typeof quoteTickets>>;

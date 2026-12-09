@@ -23,9 +23,17 @@ export const tripBadges = [
 export const maxPartyPriceTiers = 12;
 
 export function validateTripPrices(
-  values: { adultPrice: number; originalPrice?: number },
+  values: { adultPrice: number; originalPrice?: number; englishAdultPrice?: number; serviceFormat?: string | null; isVip?: boolean; ticketPricing?: z.infer<typeof ticketPricingSchema> | null },
   ctx: z.RefinementCtx,
 ) {
+  if (values.ticketPricing?.package) {
+    if (values.serviceFormat !== "private" && !values.isVip) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ticketPricing", "package"], message: "Package Pricing requires a Private or VIP tour" });
+    }
+    if (values.englishAdultPrice === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["englishAdultPrice"], message: "Enter the English/German EUR base group price" });
+    }
+  }
   if (
     values.originalPrice !== undefined &&
     values.originalPrice <= values.adultPrice

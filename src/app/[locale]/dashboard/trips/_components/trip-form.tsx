@@ -62,6 +62,7 @@ function describeSaveIssue({ path, message }: z.ZodIssue) {
     const size = typeof indexOrPlan === "number" ? `, group size ${indexOrPlan + 1}` : "";
     return `USD party pricing${size} — ${message}`;
   }
+  if (field === "ticketPricing" && indexOrPlan === "package") return `Package Pricing — ${message}`;
   if (field === "ticketPricing") {
     const language = indexOrPlan === "ru" ? "Русский" : "English / Deutsch";
     const category = typeof categoryIndex === "number" ? `, category ${categoryIndex + 1}` : "";
@@ -1167,7 +1168,9 @@ export function TripForm({ initialData, id }: TripFormProps) {
 
           <FormField control={form.control} name="ticketPricing" render={({ field }) => (
             <FormItem>
-              <TicketPricingEditor value={field.value} onChange={field.onChange} />
+              <TicketPricingEditor value={field.value} onChange={field.onChange}
+                privateOrVip={form.watch("serviceFormat") === "private" || !!form.watch("isVip")}
+                adultPrice={form.watch("adultPrice")} englishAdultPrice={form.watch("englishAdultPrice")} />
             </FormItem>
           )} />
 
