@@ -19,7 +19,7 @@ import {
   mainImage,
 } from "@/lib/utils";
 import type { RouterOutputs } from "@/trpc/react";
-import { Clock, Star } from "lucide-react";
+import { CalendarCheck, Clock, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useMemo, useState } from "react";
@@ -206,7 +206,7 @@ export function DestinationTrips({
               href={`/trips/${trip.slug}`}
               className="block overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
             >
-              <Card className="h-full">
+              <Card className="flex h-full flex-col">
                 <CardHeader className="relative h-48 w-full p-0">
                   <TripCardBadge badge={trip.badge} />
                   {offSet.has(trip.slug) && (
@@ -221,8 +221,11 @@ export function DestinationTrips({
                     className="object-cover"
                   />
                 </CardHeader>
-                <CardContent className="p-4">
-                  <h3 className="break-words text-base font-semibold">
+                <CardContent className="flex flex-1 flex-col p-4">
+                  <h3
+                    className="line-clamp-2 min-h-[3rem] break-words text-base font-semibold leading-6"
+                    title={localeAttribute(trip, "title")}
+                  >
                     {localeAttribute(trip, "title")}
                   </h3>
                   <p className="mt-1 flex items-center gap-1 text-sm text-gray-500">
@@ -241,10 +244,17 @@ export function DestinationTrips({
                       </span>
                     </p>
                   )}
-                  <p className="mt-2 line-clamp-2 text-gray-700">
+                  <p
+                    className="mt-2 flex w-fit cursor-help items-center gap-1 text-sm font-medium text-green-700"
+                    title={t("usp3Text")}
+                  >
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                    {t("usp3Title")}
+                  </p>
+                  <p className="mt-2 line-clamp-3 text-sm text-gray-700">
                     {localeAttribute(trip, "description")}
                   </p>
-                  <div className="mt-4 flex items-center justify-between">
+                  <div className="mt-auto flex items-center justify-between pt-4">
                     <TripCardPrice trip={trip} locale={locale}
                       currency={locale === "en" || locale === "de" ? "€" : "$"}
                       salePrice={

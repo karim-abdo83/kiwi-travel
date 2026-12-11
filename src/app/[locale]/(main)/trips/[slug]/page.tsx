@@ -60,7 +60,6 @@ export async function generateMetadata({
   if (!trip) return {};
 
   const available = availableLocales(trip.titleTr);
-  const isUntranslated = locale === "tr" && !available.includes("tr");
 
   const rawTitle = localeAttribute(trip, "title");
 
@@ -123,7 +122,6 @@ export async function generateMetadata({
     },
     description: seoDescription,
     ...localizedSeo(`/trips/${slug}`, locale, available, trip.isAvailable && germanTripPage(trip)),
-    ...(isUntranslated ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
       description: seoDescription,

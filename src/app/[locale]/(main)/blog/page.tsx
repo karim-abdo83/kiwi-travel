@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("title"),
     description: t("subtitle"),
-    ...localizedSeo("/blog", locale, ["en", "ru", "tr"], germanBlogIndex()),
+    ...localizedSeo("/blog", locale, ["en", "ru"], germanBlogIndex()),
   };
 }
 

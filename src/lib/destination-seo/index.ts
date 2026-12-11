@@ -1,4 +1,6 @@
 import { antalya } from "./antalya";
+import { sharm } from "./sharm";
+import { hurghada } from "./hurghada";
 import type { DestinationSeoConfig, Localized, SeoLocale } from "./types";
 
 export type { DestinationSeoConfig, Localized, SeoLocale } from "./types";
@@ -6,6 +8,8 @@ export type { DestinationSeoConfig, Localized, SeoLocale } from "./types";
 /** Destinations with their own SEO content. Add Kemer, Alanya, Belek, Side… here. */
 const DESTINATION_SEO: Record<string, DestinationSeoConfig> = {
   [antalya.slug]: antalya,
+  [sharm.slug]: sharm,
+  [hurghada.slug]: hurghada,
 };
 
 export function getDestinationSeo(slug: string): DestinationSeoConfig | undefined {

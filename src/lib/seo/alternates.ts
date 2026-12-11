@@ -28,13 +28,16 @@ export function buildAlternates(
   return { canonical: localizedUrl(locale, path), languages };
 }
 
-/** Locales with content for an entity that has translated fields. */
+/**
+ * Locales with content for an entity that has translated fields (German is added by withGermanLocale).
+ * Only locales still in routing.locales are returned, so a removed locale (tr) never reaches hreflang or the sitemap.
+ */
 export function availableLocales(
   trValue: string | null | undefined,
 ): AppLocale[] {
-  const available: AppLocale[] = ["en", "ru"];
-  if (trValue?.trim()) available.push("tr");
-  return available;
+  const candidates: string[] = ["en", "ru"];
+  if (trValue?.trim()) candidates.push("tr");
+  return routing.locales.filter((locale) => candidates.includes(locale));
 }
 
 export function withGermanLocale(locales: readonly AppLocale[], german: boolean): AppLocale[] {

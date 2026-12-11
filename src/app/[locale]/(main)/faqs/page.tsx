@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    ...localizedSeo("/faqs", locale, ["en", "ru", "tr"], await germanStaticEligible("/faqs").catch(() => false)),
+    ...localizedSeo("/faqs", locale, ["en", "ru"], await germanStaticEligible("/faqs").catch(() => false)),
     openGraph: {
       title,
       description,

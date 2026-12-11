@@ -349,7 +349,16 @@
     "noMatchingTrips": "No trips match this Trip Type.",
     "breadcrumbHome": "Home",
     "breadcrumbDestinations": "Destinations",
-    "outOfSeason": "Out of season"
+    "outOfSeason": "Out of season",
+    "nearbyDestinations": "Nearby destinations",
+    "usp1Title": "The best selection of tours",
+    "usp1Text": "Sea trips, safaris and history tours",
+    "usp2Title": "Pay on the day",
+    "usp2Text": "No prepayment for most tours",
+    "usp3Title": "Free cancellation",
+    "usp3Text": "Up to 12 hours before the start, except flight, cross-border and private tours (48 hours)",
+    "usp4Title": "Quick booking",
+    "usp4Text": "Online or via WhatsApp"
   },
   "ConfirmFeedback": {
     "bookingCancelled": "Booking Cancelled",

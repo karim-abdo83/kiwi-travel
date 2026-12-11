@@ -17,11 +17,14 @@ import { privateToursEnabled } from "@/lib/private-tours";
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
+/** URL slugs the sitemap accepts. Records with other slugs (spaces, typos like "--" or a leading "-") are left out. */
+const VALID_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 /** One entry per available locale, each declaring the same hreflang set as the page. */
 function localizedEntries(
   path: string,
   options: Omit<SitemapEntry, "url" | "alternates">,
-  available: readonly AppLocale[] = ["en", "ru", "tr"],
+  available: readonly AppLocale[] = ["en", "ru"],
 ): MetadataRoute.Sitemap {
   return available.map((locale) => ({
     url: localizedUrl(locale, path),
@@ -44,7 +47,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ] as const;
   const staticLocalized = (await Promise.all(staticPages.map(async ({ path, ...options }) =>
     localizedEntries(path, { ...options, lastModified: now },
-      withGermanLocale(["en", "ru", "tr"], await germanStaticEligible(path).catch(() => false))),
+      withGermanLocale(["en", "ru"], await germanStaticEligible(path).catch(() => false))),
   ))).flat();
 
   const privateTours = privateToursEnabled ? localizedEntries(
@@ -72,7 +75,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let tripEntries: MetadataRoute.Sitemap = [];
   try {
     const trips = await api.trip.listStaticParams();
-    tripEntries = trips.flatMap((t) =>
+    tripEntries = trips.filter((t) => VALID_SLUG.test(t.slug)).flatMap((t) =>
       localizedEntries(
         `/trips/${t.slug}`,
         {
@@ -92,7 +95,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const destinations = await api.destination.list({});
     const eligible = await places;
-    const uniqueDestinations = [...new Map(destinations.map((d) => [d.slug, d])).values()];
+    const uniqueDestinations = [...new Map(destinations.map((d) => [d.slug, d])).values()]
+      .filter((d) => VALID_SLUG.test(d.slug));
     destinationEntries = uniqueDestinations.flatMap((d) =>
       localizedEntries(
         destinationHref(d.slug),
@@ -105,7 +109,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   // Blog index
-  const contentLocales: AppLocale[] = ["en", "ru", "tr"];
+  const contentLocales: AppLocale[] = ["en", "ru"];
   const blogLocalized = localizedEntries(
     "/blog",
     {

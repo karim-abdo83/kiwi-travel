@@ -20,7 +20,7 @@ import { PrivateTourCards } from "./_components/private-tour-cards";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   return {
-    ...localizedSeo("", locale, ["en", "ru", "tr"], await germanStaticEligible("").catch(() => false)),
+    ...localizedSeo("", locale, ["en", "ru"], await germanStaticEligible("").catch(() => false)),
   };
 }
 

@@ -2,7 +2,10 @@ import { country, destination, trip } from "@/server/db/schema";
 import type { AppLocale } from "@/lib/seo/alternates";
 import { and, eq, or, sql } from "drizzle-orm";
 
-export function privateTourListingColumns(locale: AppLocale) {
+/** Listing locales: the live ones plus "tr", which callers still pass (its fields stay in the DB). */
+type ListingLocale = AppLocale | "tr";
+
+export function privateTourListingColumns(locale: ListingLocale) {
   return {
     title: { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr }[locale],
     city: { en: destination.nameEn, ru: destination.nameRu, de: destination.nameDe, tr: destination.nameTr }[locale],
@@ -10,7 +13,7 @@ export function privateTourListingColumns(locale: AppLocale) {
   };
 }
 
-export function privateTourListingCondition(locale: AppLocale, featured = false) {
+export function privateTourListingCondition(locale: ListingLocale, featured = false) {
   const { title, city, countryName } = privateTourListingColumns(locale);
   return and(
     eq(trip.isAvailable, true),

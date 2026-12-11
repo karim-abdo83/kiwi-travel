@@ -69,7 +69,7 @@ export const tripSlugRedirects = {
  * Locales served by the site. Keep in sync with `routing.locales` in src/i18n/routing.ts
  * (this file is plain JS for next.config.js and cannot import the TS routing).
  */
-export const LIVE_LOCALES = ["en", "ru"];
+export const LIVE_LOCALES = ["en", "ru", "de"];
 
 /** Locales removed from the site, and the locale they redirect to (301). */
 export const REMOVED_LOCALES = { tr: "en" };

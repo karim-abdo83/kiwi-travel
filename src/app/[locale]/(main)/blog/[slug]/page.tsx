@@ -38,7 +38,7 @@ export async function generateMetadata({
   return {
     title: t(`${slug}.title`),
     description: toMetaDescription(t.raw(`${slug}.intro`) as string),
-    ...localizedSeo(`/blog/${slug}`, locale, ["en", "ru", "tr"], germanBlogArticle(slug)),
+    ...localizedSeo(`/blog/${slug}`, locale, ["en", "ru"], germanBlogArticle(slug)),
   };
 }
 

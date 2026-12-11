@@ -342,7 +342,16 @@
     "noMatchingTrips": "Bu tur tipine uygun tur bulunamadı.",
     "breadcrumbHome": "Ana Sayfa",
     "breadcrumbDestinations": "Destinasyonlar",
-    "outOfSeason": "Sezon dışı"
+    "outOfSeason": "Sezon dışı",
+    "nearbyDestinations": "Yakındaki destinasyonlar",
+    "usp1Title": "En iyi tur seçkisi",
+    "usp1Text": "Tekne turları, safariler ve tarih turları",
+    "usp2Title": "Tur günü ödeme",
+    "usp2Text": "Çoğu turda ön ödeme yok",
+    "usp3Title": "Ücretsiz iptal",
+    "usp3Text": "Başlangıçtan 12 saat öncesine kadar; uçuşlu, yurt dışı ve özel turlarda 48 saat",
+    "usp4Title": "Hızlı rezervasyon",
+    "usp4Text": "Online veya WhatsApp ile"
   },
   "ConfirmFeedback": {
     "bookingCancelled": "Rezervasyon İptal Edildi",

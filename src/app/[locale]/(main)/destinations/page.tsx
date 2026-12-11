@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: `${t("destinations")} | Karim Tour`,
-    ...localizedSeo("/destinations", locale, ["en", "ru", "tr"], await germanStaticEligible("/destinations").catch(() => false)),
+    ...localizedSeo("/destinations", locale, ["en", "ru"], await germanStaticEligible("/destinations").catch(() => false)),
   }
 }
 

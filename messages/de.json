@@ -346,7 +346,16 @@
     "noMatchingTrips": "Keine passenden Ausflüge gefunden",
     "breadcrumbHome": "Startseite",
     "breadcrumbDestinations": "Reiseziele",
-    "outOfSeason": "Außerhalb der Saison"
+    "outOfSeason": "Außerhalb der Saison",
+    "nearbyDestinations": "Reiseziele in der Nähe",
+    "usp1Title": "Die beste Auswahl an Ausflügen",
+    "usp1Text": "Bootstouren, Safaris und Kulturreisen",
+    "usp2Title": "Zahlung am Ausflugstag",
+    "usp2Text": "Keine Vorauszahlung bei den meisten Touren",
+    "usp3Title": "Kostenlose Stornierung",
+    "usp3Text": "Bis 12 Stunden vor Beginn, außer Touren mit Flug, ins Ausland und Privattouren (48 Stunden)",
+    "usp4Title": "Schnell buchen",
+    "usp4Text": "Online oder per WhatsApp"
   },
   "ConfirmFeedback": {
     "bookingCancelled": "Buchung storniert",

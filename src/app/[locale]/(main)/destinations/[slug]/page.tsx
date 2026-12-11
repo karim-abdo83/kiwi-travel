@@ -6,7 +6,7 @@ import { privateToursEnabled } from "@/lib/private-tours";
 import { filteredTourSearchFormat } from "@/lib/tour-search";
 import { api } from "@/trpc/server";
 import { PageParams } from "@/types/page-params";
-import { ChevronRight } from "lucide-react";
+import { CalendarCheck, ChevronRight, CircleCheck, Map as MapIcon, MessageCircle, Wallet } from "lucide-react";
 import { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Image from "next/image";
@@ -22,8 +22,10 @@ import {
   visibleTrips,
 } from "@/lib/destination-seo";
 import { sortByPriority } from "@/lib/destination-seo/sort";
+import { nearbyDestinations } from "@/lib/destination-seo/nearby";
+import { getCountrySeoKey } from "@/lib/country-slug";
 import { toPlainText } from "@/lib/destination-seo/rich-text";
-import { RichText } from "@/components/rich-text";
+import { RichText, RichTextBlocks } from "@/components/rich-text";
 import { getSeoDescription } from "./helperDescription";
 import {
   getPageExtraContent,
@@ -48,7 +50,6 @@ export async function generateMetadata({
   if (!destination) return {};
 
   const available = availableLocales(destination.nameTr);
-  const isUntranslated = locale === "tr" && !available.includes("tr");
 
   const url = `${SITE_URL}/${locale}${destinationHref(slug)}`;
 
@@ -66,7 +67,6 @@ export async function generateMetadata({
     title: customMeta ? { absolute: title } : title,
     description,
     ...localizedSeo(destinationHref(slug), locale, available, await germanDestinationEligible(slug).catch(() => false)),
-    ...(isUntranslated ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
       description,
@@ -122,6 +122,24 @@ export default async function DestinationTripsPage({
   const intro = getPageIntro({ locale, slug });
   const content = getPageExtraContent({ locale, slug: slug as PageSlug });
 
+  const nearby = nearbyDestinations(
+    destination,
+    await api.destination.list({}).catch(() => []),
+  ).map((d) => ({ slug: d.slug, name: localeAttribute(d, "name") || d.nameEn }));
+
+  // Country level in the breadcrumb (only countries with a country page: Egypt, Turkey).
+  const country = (await api.country.list().catch(() => [])).find(
+    (c) => c.id === destination.countryId,
+  );
+  const countryKey = country ? getCountrySeoKey(country) : null;
+  const countryCrumb =
+    country && countryKey
+      ? {
+          name: localeAttribute(country, "name") || country.nameEn,
+          href: `/destinations/country/${countryKey}`,
+        }
+      : null;
+
   const pageUrl = `${baseUrl}/${locale}${destinationHref(slug)}`;
   const breadcrumbItems = [
     { name: t("breadcrumbHome"), url: `${baseUrl}/${locale}` },
@@ -129,6 +147,9 @@ export default async function DestinationTripsPage({
       name: t("breadcrumbDestinations"),
       url: `${baseUrl}/${locale}/destinations`,
     },
+    ...(countryCrumb
+      ? [{ name: countryCrumb.name, url: `${baseUrl}/${locale}${countryCrumb.href}` }]
+      : []),
     { name: customMeta?.h1 ?? breadcrumbLabel, url: pageUrl },
   ];
 
@@ -175,7 +196,14 @@ export default async function DestinationTripsPage({
                     })),
                   },
                 ]
-              : []),
+              : getFaqSchema(content)
+                ? [
+                    {
+                      "@type": "FAQPage",
+                      mainEntity: getFaqSchema(content)!.mainEntity,
+                    },
+                  ]
+                : []),
           ],
         },
       ]
@@ -248,6 +276,21 @@ export default async function DestinationTripsPage({
           <li aria-hidden="true">
             <ChevronRight className="h-4 w-4" />
           </li>
+          {countryCrumb && (
+            <>
+              <li>
+                <Link
+                  href={countryCrumb.href}
+                  className="hover:text-primary hover:underline"
+                >
+                  {countryCrumb.name}
+                </Link>
+              </li>
+              <li aria-hidden="true">
+                <ChevronRight className="h-4 w-4" />
+              </li>
+            </>
+          )}
           <li aria-current="page" className="font-medium text-gray-700">
             {breadcrumbLabel}
           </li>
@@ -272,6 +315,24 @@ export default async function DestinationTripsPage({
           </div>
         </div>
       </div>
+
+      {/* Booking benefits (claims backed by the cancellation/refund FAQ) */}
+      <ul className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { icon: MapIcon, key: "usp1" },
+          { icon: Wallet, key: "usp2" },
+          { icon: CalendarCheck, key: "usp3" },
+          { icon: MessageCircle, key: "usp4" },
+        ].map(({ icon: Icon, key }) => (
+          <li key={key} className="flex items-start gap-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
+            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <div>
+              <p className="font-semibold text-gray-900">{t(`${key}Title`)}</p>
+              <p className="text-sm text-gray-600">{t(`${key}Text`)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
 
       {/* Season notice */}
       {seasonNotice && (
@@ -362,9 +423,17 @@ export default async function DestinationTripsPage({
               <h2 className="mb-4 text-2xl font-semibold text-gray-900">
                 {section.title}
               </h2>
-              <ul className="list-inside list-disc space-y-2 text-gray-700">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {section.items.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li
+                    key={item}
+                    className="flex items-start gap-3 rounded-lg border border-gray-100 bg-white p-3 text-gray-700"
+                  >
+                    <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                    <span>
+                      <RichText text={item} />
+                    </span>
+                  </li>
                 ))}
               </ul>
             </section>
@@ -384,15 +453,35 @@ export default async function DestinationTripsPage({
                     <h3 className="mb-2 text-lg font-semibold text-gray-800">
                       {item.question}
                     </h3>
-                    <p className="leading-relaxed text-gray-700">
-                      {item.answer}
-                    </p>
+                    <RichTextBlocks text={item.answer} />
                   </div>
                 ))}
               </div>
             </section>
           )}
         </div>
+      )}
+
+      {/* Nearby destinations: internal links between destinations */}
+      {nearby.length > 0 && (
+        <section className="mb-12">
+          <h2 className="mb-4 text-2xl font-semibold">{t("nearbyDestinations")}</h2>
+          <ul className="flex flex-wrap items-center gap-y-2 text-lg">
+            {nearby.map((d) => (
+              <li
+                key={d.slug}
+                className="border-r border-gray-300 px-3 first:pl-0 last:border-r-0"
+              >
+                <Link
+                  href={destinationHref(d.slug)}
+                  className="text-primary underline underline-offset-4 hover:no-underline"
+                >
+                  {d.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </main>
   );

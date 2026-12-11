@@ -1,3 +1,5 @@
+import { toPlainText } from "@/lib/destination-seo/rich-text";
+
 export type Locale = "en" | "tr" | "ru";
 type ContentLocale = Locale | "de";
 
@@ -112,14 +114,14 @@ Bei Fragen zu Stornierungen oder Erstattungen hilft Ihnen unser Kundenservice vo
     {
       category: "refund",
       question: "Какая у вас политика возврата?",
-      answer: `Около 90% наших экскурсий не требуют предоплаты — оплата производится непосредственно в день экскурсии.
+      answer: `Примерно в 90% наших туров предоплата не требуется: оплата производится в день тура.
 
-Если для бронирования была внесена предоплата, применяются следующие условия:
-- Авиабилеты: если билет уже оформлен, возврат осуществляется в соответствии с правилами авиакомпании.
-- Экскурсии в другие страны: может удерживаться до 20% стоимости экскурсии, если место уже было забронировано у наших партнёров.
-- Поздняя отмена или неявка: если вы отменяете экскурсию в момент её начала или не предупредили нас заранее, внесённая предоплата не возвращается.
+Если предоплата была внесена во время бронирования, действуют следующие условия:
+- Авиабилеты: если билет уже был выдан, возврат средств осуществляется в соответствии с правилами авиакомпании.
+- Туры в другие страны: до 20% от стоимости тура может быть удержано, если место уже забронировано через наших партнёров.
+- Поздняя отмена или неявка: если вы отменяете тур в запланированное время начала или не уведомляете нас заранее, предоплата не возвращается.
 
-Если у вас есть вопросы по условиям отмены или возврата денежных средств, пожалуйста, свяжитесь с нашей службой поддержки до оформления бронирования. Мы будем рады помочь вам.`,
+Если у вас есть вопросы о нашей политике отмены или возврата средств, пожалуйста, [свяжитесь с нашей службой поддержки](contact:whatsapp) до бронирования. Мы будем рады вам помочь.`,
     },
   ],
   tr: [
@@ -188,7 +190,7 @@ export const PAGE_INTROS: Record<
 > = {
   "sharm-el-sheikh-day-tours": {
     de: `Bei Tagesausflügen ab Scharm El-Scheich können Sie Ägypten bequem entdecken. Freuen Sie sich auf Bootsfahrten auf dem Roten Meer, Tauchausflüge, Wüstensafaris auf dem Sinai und Kulturreisen nach Kairo, Luxor, Jerusalem und Petra.`,
-    ru: `Экскурсии из Шарм-эль-Шейха — это лучший способ открыть для себя Египет ярко и комфортно. Мы предлагаем морские прогулки по Красному морю, сафари по Синаю, дайвинг и исторические поездки в Каир, Луксор, Иерусалим и Петру.`,
+    ru: `Экскурсии из Шарм эль Шейха — это лучший способ открыть для себя Египет ярко и комфортно. Шарм эль Шейх (его также пишут Шарм-эш-Шейх) находится на юге Синая, и отсюда удобно ехать к морю, в пустыню и в другие страны. Мы предлагаем морские прогулки по Красному морю, сафари по Синаю, дайвинг и исторические поездки в Каир, Луксор, Иерусалим и Петру.`,
     en: `Sharm El Sheikh Day Tours are the perfect way to explore Egypt in comfort. Enjoy Red Sea cruises, diving, Sinai desert safaris, and cultural trips to Cairo, Luxor, Jerusalem, and Petra.`,
     tr: `Şarm El-Şeyh turları, Mısır’ı konforlu keşfetmenin yoludur. Kızıldeniz tekne turları, dalış, Sina safarileri ve Kahire, Luksor, Kudüs ile Petra gezileri sunuyoruz.`,
   },
@@ -230,12 +232,12 @@ export const GLOBAL_EXTRA_CONTENT: Record<
         {
           question: "Нужна ли виза для экскурсий из Шарм-эль-Шейха?",
           answer:
-            "Для большинства морских прогулок и сафари достаточно бесплатного Синайского штампа. Для поездок в Каир или Луксор требуется полноценная египетская виза ($25), которую мы поможем оформить по приезде или в аэропорту.",
+            "Для большинства морских прогулок и сафари достаточно бесплатного Синайского штампа. Для поездок в [Каир](trip:cairo-by-flight-over-day-from-sharm) или [Луксор](trip:luxor-by-plane-from-sharm) требуется полноценная египетская виза ($25), которую мы поможем оформить по приезде или в аэропорту.",
         },
         {
           question: "Безопасно ли ехать в Иерусалим или Петру из Шарма?",
           answer:
-            "Да, это одни из самых популярных маршрутов. Мы работаем с официальными перевозчиками, обеспечиваем полное сопровождение на границе и страховку на протяжении всего пути.",
+            "Да, [экскурсия в Иерусалим](trip:jerusalem-from-sharm-elsheiakh) и [экскурсия в Петру](trip:petra-jordan-day-trip-from-sharm) — одни из самых популярных маршрутов. Мы работаем с официальными перевозчиками, обеспечиваем полное сопровождение на границе и страховку на протяжении всего пути.",
         },
         {
           question: "Как забронировать экскурсию и нужно ли платить заранее?",
@@ -245,12 +247,12 @@ export const GLOBAL_EXTRA_CONTENT: Record<
         {
           question: "Какая погода в Шарм-эль-Шейхе лучше для экскурсий?",
           answer:
-            "Морские прогулки актуальны круглый год. Для поездок в Каир или Луксор идеальное время — с октября по май, когда нет сильной жары.",
+            "[Морские прогулки](trip:white-island-and-ras-mohamed-boat-tour) и [дайвинг](trip:diving-in-sharm-el-sheikh) актуальны круглый год. Для поездок в Каир или Луксор идеальное время — с октября по май, когда нет сильной жары.",
         },
         {
           question: "Включен ли трансфер из отелей Набк или Хадаба?",
           answer:
-            "Да, мы предоставляем бесплатный трансфер из всех районов Шарм-эль-Шейха, включая Набк, Наама Бей и Хадабу.",
+            "Да, мы предоставляем бесплатный трансфер из всех районов Шарм-эль-Шейха, включая Набк, Наама Бей и Хадабу. Нужен трансфер из аэропорта? Смотрите [трансфер из аэропорта Шарм эль Шейха в отель](trip:transfer-from-to-airport-sharm-elsheikh).",
         },
       ],
     },
@@ -382,11 +384,14 @@ export const GLOBAL_EXTRA_CONTENT: Record<
     ru: {
       sections: [
         {
-          title: "Особенности отдыха в Хургаде",
+          title: "Чем заняться в Хургаде: лучшие экскурсии",
           items: [
-            "Лучшие цены на дайвинг",
-            "Близость к Луксору (всего 4 часа)",
-            "Песчаные острова и лагуны",
+            "[Экскурсия в Луксор из Хургады](trip:luxor-overday-from-hurghada): Долина царей и Карнак за один день, всего 4 часа в пути",
+            "Экскурсия в Каир из Хургады: [пирамиды Гизы](trip:cairo-grand-museum-pyramids-tour-from-hurghada) на автобусе или [на самолёте](trip:cairo-by-flight-over-day-from-hurghada)",
+            "«Египетские Мальдивы»: [остров Парадайз](trip:paradise-island-hula-hula-beach-from-hurghada) и [Оранжевый остров (Оранж Бей)](trip:orange-bay-island-tour-from-hurghada)",
+            "[Сафари в Хургаде](trip:super-safari-in-hurghada) и [квадроциклы](trip:quad-safari-in-hurghada) по пустыне с трансфером из отеля",
+            "[Дайвинг в Хургаде](trip:diving-tour-from-hurghada) и снорклинг на рифах Красного моря",
+            "[Обзорная экскурсия по Хургаде](trip:hurghada-city-tour) и [плавание с дельфинами](trip:swimming-with-dolphins-in-hurghada)",
           ],
         },
       ],
@@ -394,17 +399,17 @@ export const GLOBAL_EXTRA_CONTENT: Record<
         {
           question: "Сколько длится дорога из Хургады в Луксор?",
           answer:
-            "Поездка в Луксор занимает около 4 часов в одну сторону. Мы выезжаем рано утром на комфортабельных автобусах с кондиционером, чтобы успеть до жары.",
+            "[Поездка в Луксор](trip:luxor-overday-from-hurghada) занимает около 4 часов в одну сторону. Мы выезжаем рано утром на комфортабельных автобусах с кондиционером, чтобы успеть до жары.",
         },
         {
           question: "Можно ли поплавать с дельфинами в открытом море?",
           answer:
-            "Да, мы предлагаем экскурсию в 'Дом Дельфинов', где вероятность встретить их в естественной среде составляет более 90%.",
+            "Да, мы предлагаем [экскурсию в «Дом Дельфинов»](trip:boat-trip-to-dolphin-house-from-hurghada), где вероятность встретить их в естественной среде составляет более 90%.",
         },
         {
           question: "Включено ли снаряжение для снорклинга в стоимость?",
           answer:
-            "Да, маски, ласты и спасательные жилеты всегда включены в стоимость морских прогулок. Наш персонал поможет правильно их подобрать.",
+            "Да, маски, ласты и спасательные жилеты всегда включены в стоимость морских прогулок — например, на [остров Парадайз](trip:paradise-island-hula-hula-beach-from-hurghada) или [Оранж Бей](trip:orange-bay-island-tour-from-hurghada). Наш персонал поможет правильно их подобрать.",
         },
         {
           question: "Какая валюта принимается для оплаты?",
@@ -414,18 +419,21 @@ export const GLOBAL_EXTRA_CONTENT: Record<
         {
           question: "Какие экскурсии из Хургады подходят для детей?",
           answer:
-            "Самые популярные семейные туры — это аквариум, прогулка на батискафе (Submarine) и шоу дельфинов.",
+            "Самые популярные семейные туры — это [аквариум](trip:hurghada-grand-aquarium-tour), [прогулка на батискафе](trip:sea-scope-tour-in-hurghada) и шоу дельфинов.",
         },
       ],
     },
     en: {
       sections: [
         {
-          title: "Why visit Hurghada?",
+          title: "Things to do in Hurghada: top excursions",
           items: [
-            "Best diving spots",
-            "Closest access to Luxor",
-            "Family-friendly water activities",
+            "[Luxor day trip from Hurghada](trip:luxor-overday-from-hurghada): Valley of the Kings and Karnak, only 4 hours away",
+            "Cairo day trip from Hurghada: [Pyramids of Giza](trip:cairo-grand-museum-pyramids-tour-from-hurghada) by bus or [by plane](trip:cairo-by-flight-over-day-from-hurghada)",
+            "Red Sea islands: [Paradise Island (Hula Hula)](trip:paradise-island-hula-hula-beach-from-hurghada) and [Orange Bay](trip:orange-bay-island-tour-from-hurghada)",
+            "[Hurghada desert safari](trip:super-safari-in-hurghada) and [quad biking](trip:quad-safari-in-hurghada) with hotel pickup",
+            "[Diving in Hurghada](trip:diving-tour-from-hurghada) and snorkeling on Red Sea reefs",
+            "[Hurghada city tour](trip:hurghada-city-tour) and [Dolphin House boat trip](trip:boat-trip-to-dolphin-house-from-hurghada)",
           ],
         },
       ],
@@ -433,22 +441,17 @@ export const GLOBAL_EXTRA_CONTENT: Record<
         {
           question: "How long is the trip from Hurghada to Luxor?",
           answer:
-            "The drive takes approximately 4 hours. We use modern, air-conditioned vans and buses to ensure a comfortable journey.",
+            "The drive to [Luxor](trip:luxor-overday-from-hurghada) takes approximately 4 hours. We use modern, air-conditioned vans and buses to ensure a comfortable journey.",
         },
         {
           question: "Is lunch provided during full-day tours?",
           answer:
-            "Yes, all our full-day trips (Luxor, Cairo, and Sea Trips) include a buffet lunch. Drinks are also provided on boat tours.",
+            "Yes, all our full-day trips ([Luxor](trip:luxor-overday-from-hurghada), [Cairo](trip:cairo-grand-museum-pyramids-tour-from-hurghada) and sea trips) include a buffet lunch. Drinks are also provided on boat tours.",
         },
         {
           question: "Do you offer private boat rentals or VIP tours?",
           answer:
-            "Yes, we specialize in private yacht rentals for families and VIP excursions to Luxor or Cairo with private guides.",
-        },
-        {
-          question: "What is the cancellation policy?",
-          answer:
-            "You can cancel free of charge up to 24 hours before the tour start time.",
+            "Yes, we specialize in [private yacht rentals](trip:vip-private-boat-in-hurghada) for families and VIP excursions to Luxor or Cairo with private guides.",
         },
         {
           question: "Can I pay with credit card?",
@@ -792,7 +795,7 @@ export const getFaqSchema = (content: PageExtraContent) => {
       name: item.question,
       acceptedAnswer: {
         "@type": "Answer",
-        text: item.answer,
+        text: toPlainText(item.answer),
       },
     })),
   };
