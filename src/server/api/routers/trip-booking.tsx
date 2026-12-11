@@ -1,3 +1,6 @@
+import { pickupOptions, pickupLabels, type PickupSnapshot } from "@/lib/pickup-pricing";
+import { privateToursEnabled } from "@/lib/private-tours";
+import { resolveBookingPricing } from "@/server/api/booking-pricing";
 import { mainImage } from "@/lib/utils";
 import {
   confirmNotification,
@@ -32,6 +35,12 @@ const emailTransporter = nodemailer.createTransport({
     pass: env.EMAIL_SENDING_PASSWORD,
   },
 });
+
+function pickupTelegramLine(pickup: PickupSnapshot | null, locale: "ru" | "en") {
+  if (!pickup) return "";
+  const label = pickup.label.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return `\n📍 <b>${pickupLabels(locale).area}:</b> ${label} (${(pickup.feeInCents / 100).toFixed(2)} ${pickup.currency})`;
+}
 
 export const tripBookingRouter = createTRPCRouter({
   list: authProtectedProcedure.query(
@@ -82,6 +91,12 @@ export const tripBookingRouter = createTRPCRouter({
             locationEn: `${item.trip.destination.country.nameEn}, ${item.trip.destination.nameEn}`,
             locationRu: `${item.trip.destination.country.nameRu}, ${item.trip.destination.nameRu}`,
             price: Math.floor(item.trip.adultTripPriceInCents / 100),
+            ticketTotal: item.pickupSnapshot && item.totalPriceInCents !== null ? {
+              cents: item.totalPriceInCents, currency: item.pickupSnapshot.currency,
+            } : item.ticketPriceSnapshot ? {
+              cents: item.ticketPriceSnapshot.totalPriceInCents,
+              currency: item.ticketPriceSnapshot.currency,
+            } : null,
           })),
         ),
   ),
@@ -145,6 +160,16 @@ export const tripBookingRouter = createTRPCRouter({
           adultTripPriceInCents: true,
           childTripPriceInCents: true,
           isConfirmationRequired: true,
+          partyPricesInCents: true,
+          englishAdultTripPriceInCents: true,
+          serviceFormat: true,
+          isVip: true,
+          manualQuote: true,
+          ticketPricing: true,
+        },
+        with: {
+          destination: true,
+          pickupAreas: { with: { destination: true } },
         },
         where: ({ id }, { eq }) => eq(id, input.tripId),
       });
@@ -155,6 +180,12 @@ export const tripBookingRouter = createTRPCRouter({
           message: "Trip doesn't exist with provided `tripId`",
         });
       }
+
+      const pricingLocale = input.pricingLocale ?? locale;
+      const options = privateToursEnabled && (trip.serviceFormat === "private" || trip.isVip)
+        ? pickupOptions(trip.destination, trip.pickupAreas, pricingLocale) : [];
+      const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
+        resolveBookingPricing(trip, input, locale, options);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -178,32 +209,39 @@ export const tripBookingRouter = createTRPCRouter({
 
       const user = (await currentUser())!;
 
-      const [createdBooking] = await ctx.db.insert(tripBooking).values({
-        userId: ctx.userId,
-        userName: input.name || (user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.firstName || null),
-        userPhone: input.phone,
-        userEmail: user.emailAddresses[0]!.emailAddress,
-        adultPriceInCents: trip.adultTripPriceInCents,
-        childPriceInCents: trip.childTripPriceInCents,
-        adultsCount: input.adultsCount,
-        childrenCount: input.childrenCount,
-        infantsCount: input.infantsCount,
-        tripId: input.tripId,
-        bookingDate: input.date,
-        status: trip.isConfirmationRequired ? "pending" : "accepted",
-        ...attributionColumns(input.attribution),
-      }).returning({ id: tripBooking.id });
+      const [createdBooking] = await ctx.db
+        .insert(tripBooking)
+        .values({
+          userId: ctx.userId,
+          userName:
+            input.name ||
+            (user.firstName && user.lastName
+              ? `${user.firstName} ${user.lastName}`
+              : user.firstName || null),
+          userPhone: input.phone,
+          userEmail: user.emailAddresses[0]!.emailAddress,
+          totalPriceInCents,
+          pickupSnapshot,
+          ticketPriceSnapshot,
+          adultPriceInCents: adultUnitPrice,
+          childPriceInCents: childUnitPrice,
+          adultsCount: ticketPeople ?? input.adultsCount,
+          childrenCount: ticketPeople === undefined ? input.childrenCount : 0,
+          infantsCount: ticketPeople === undefined ? input.infantsCount : 0,
+          tripId: input.tripId,
+          bookingDate: input.date,
+          status: trip.isConfirmationRequired ? "pending" : "accepted",
+          ...attributionColumns(input.attribution),
+        })
+        .returning({ id: tripBooking.id });
 
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/dashboard/bookings`;
-const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
+      const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
 
-const telegramTotal =
-  (trip.adultTripPriceInCents / 100) * input.adultsCount +
-  (trip.childTripPriceInCents
-    ? (trip.childTripPriceInCents / 100) * input.childrenCount
-    : 0);
+      const telegramTotal = totalPriceInCents / 100;
+      const currencySymbol = bookingCurrency === "EUR" ? "€" : "$";
 
-const russianTelegramMessage = `🧾 <b>Новая бронь</b>
+      const russianTelegramMessage = `🧾 <b>Новая бронь</b>
 🆔 <b>Trip ID:</b> ${input.tripId}
 👤 <b>Клиент:</b> ${input.name || user.firstName || "Guest"}
 📧 <b>Email:</b> ${user.emailAddresses[0]?.emailAddress || "Не указан"}
@@ -215,12 +253,12 @@ const russianTelegramMessage = `🧾 <b>Новая бронь</b>
 👨 <b>Взрослые:</b> ${input.adultsCount}
 👧 <b>Дети:</b> ${input.childrenCount}
 👶 <b>Младенцы:</b> ${input.infantsCount}
-💰 <b>Сумма:</b> $${telegramTotal}
+💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "ru")}
 💳 <b>Оплата:</b> Наличные
 🔗 <a href="${bookingLink}">Открыть в админке</a>
 🌍 <a href="${tripLink}">Ссылка на тур</a>`;
 
-const englishTelegramMessage = `🧾 <b>New booking</b>
+      const englishTelegramMessage = `🧾 <b>New booking</b>
 🆔 <b>Booking ID:</b> ${createdBooking!.id}
 🎟️ <b>Trip ID:</b> ${input.tripId}
 👤 <b>Client:</b> ${input.name || user.firstName || "Guest"}
@@ -233,23 +271,22 @@ const englishTelegramMessage = `🧾 <b>New booking</b>
 👨 <b>Adults:</b> ${input.adultsCount}
 👧 <b>Children:</b> ${input.childrenCount}
 👶 <b>Infants:</b> ${input.infantsCount}
-💰 <b>Total:</b> $${telegramTotal}
+💰 <b>Total:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "en")}
 💳 <b>Payment:</b> Cash
 🔗 <a href="${bookingLink}">Open in dashboard</a>
 🌍 <a href="${tripLink}">Trip link</a>`;
 
-await sendBookingTelegramNotification({
-  locale,
-  russianMessage: russianTelegramMessage,
-  englishMessage: englishTelegramMessage,
-});
+      await sendBookingTelegramNotification({
+        locale,
+        russianMessage: russianTelegramMessage,
+        englishMessage: englishTelegramMessage,
+      });
 
-const tEmail = await getTranslations("General.bookingEmail.new");
+      const tEmail = await getTranslations("General.bookingEmail.new");
       // Calculate totals for email
-      const totalPeople = input.adultsCount + input.childrenCount + input.infantsCount;
-      const adultTotal = (trip.adultTripPriceInCents / 100) * input.adultsCount;
-      const childTotal = trip.childTripPriceInCents ? (trip.childTripPriceInCents / 100) * input.childrenCount : 0;
-      const emailTotal = adultTotal + childTotal;
+      const totalPeople =
+        input.adultsCount + input.childrenCount + input.infantsCount;
+      const emailTotal = totalPriceInCents / 100;
 
       const emailHtml = await render(
         <BookingEmail
@@ -257,7 +294,11 @@ const tEmail = await getTranslations("General.bookingEmail.new");
           bookingLink={bookingLink}
           translations={tEmail}
           bookingData={{
-            fullName: input.name || (user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.firstName || "Guest User"),
+            fullName:
+              input.name ||
+              (user.firstName && user.lastName
+                ? `${user.firstName} ${user.lastName}`
+                : user.firstName || "Guest User"),
             email: user.emailAddresses[0]!.emailAddress,
             phoneNumber: input.phone,
             bookingDate: input.date,
@@ -266,12 +307,15 @@ const tEmail = await getTranslations("General.bookingEmail.new");
             adultsCount: input.adultsCount,
             infantsCount: input.infantsCount,
             totalAmount: emailTotal,
+            currency: bookingCurrency,
+            pickup: pickupSnapshot,
+            pickupLabels: pickupLabels(locale),
             tripTitle: trip.titleEn,
             hotelNameAddress: input.hotelNameAddress,
             roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
             additionalNotes: "",
           }}
-        />
+        />,
       );
 
       await sendEmail({
@@ -283,7 +327,7 @@ const tEmail = await getTranslations("General.bookingEmail.new");
       return {
         bookingId: createdBooking!.id,
         bookingValue: emailTotal,
-        currency: "USD",
+        currency: bookingCurrency,
         productId: input.tripId,
         message: trip.isConfirmationRequired
           ? t("successMessageWithConfirm")
@@ -310,6 +354,16 @@ const tEmail = await getTranslations("General.bookingEmail.new");
           adultTripPriceInCents: true,
           childTripPriceInCents: true,
           isConfirmationRequired: true,
+          partyPricesInCents: true,
+          englishAdultTripPriceInCents: true,
+          serviceFormat: true,
+          isVip: true,
+          manualQuote: true,
+          ticketPricing: true,
+        },
+        with: {
+          destination: true,
+          pickupAreas: { with: { destination: true } },
         },
         where: ({ id }, { eq }) => eq(id, input.tripId),
       });
@@ -320,6 +374,12 @@ const tEmail = await getTranslations("General.bookingEmail.new");
           message: "Trip doesn't exist with provided `tripId`",
         });
       }
+
+      const pricingLocale = input.pricingLocale ?? locale;
+      const options = privateToursEnabled && (trip.serviceFormat === "private" || trip.isVip)
+        ? pickupOptions(trip.destination, trip.pickupAreas, pricingLocale) : [];
+      const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
+        resolveBookingPricing(trip, input, locale, options);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -341,32 +401,35 @@ const tEmail = await getTranslations("General.bookingEmail.new");
         });
       }
 
-      const [createdBooking] = await ctx.db.insert(tripBooking).values({
-        userId: input.email,
-        userName: input.name || null,
-        userPhone: input.phone,
-        userEmail: input.email,
-        adultPriceInCents: trip.adultTripPriceInCents,
-        childPriceInCents: trip.childTripPriceInCents,
-        adultsCount: input.adultsCount,
-        childrenCount: input.childrenCount,
-        infantsCount: input.infantsCount,
-        tripId: input.tripId,
-        bookingDate: input.date,
-        status: trip.isConfirmationRequired ? "pending" : "accepted",
-        ...attributionColumns(input.attribution),
-      }).returning({ id: tripBooking.id });
+      const [createdBooking] = await ctx.db
+        .insert(tripBooking)
+        .values({
+          userId: input.email,
+          userName: input.name || null,
+          userPhone: input.phone,
+          userEmail: input.email,
+          totalPriceInCents,
+          pickupSnapshot,
+          ticketPriceSnapshot,
+          adultPriceInCents: adultUnitPrice,
+          childPriceInCents: childUnitPrice,
+          adultsCount: ticketPeople ?? input.adultsCount,
+          childrenCount: ticketPeople === undefined ? input.childrenCount : 0,
+          infantsCount: ticketPeople === undefined ? input.infantsCount : 0,
+          tripId: input.tripId,
+          bookingDate: input.date,
+          status: trip.isConfirmationRequired ? "pending" : "accepted",
+          ...attributionColumns(input.attribution),
+        })
+        .returning({ id: tripBooking.id });
 
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/dashboard/bookings`;
       const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
 
-      const telegramTotal =
-  (trip.adultTripPriceInCents / 100) * input.adultsCount +
-  (trip.childTripPriceInCents
-    ? (trip.childTripPriceInCents / 100) * input.childrenCount
-    : 0);
+      const telegramTotal = totalPriceInCents / 100;
+      const currencySymbol = bookingCurrency === "EUR" ? "€" : "$";
 
-const russianTelegramMessage = `🧾 <b>Новая бронь</b>
+      const russianTelegramMessage = `🧾 <b>Новая бронь</b>
 🆔 <b>Trip ID:</b> ${input.tripId}
 👤 <b>Клиент:</b> ${input.name || "Guest"}
 📧 <b>Email:</b> ${input.email || "Не указан"}
@@ -378,12 +441,12 @@ const russianTelegramMessage = `🧾 <b>Новая бронь</b>
 👨 <b>Взрослые:</b> ${input.adultsCount}
 👧 <b>Дети:</b> ${input.childrenCount}
 👶 <b>Младенцы:</b> ${input.infantsCount}
-💰 <b>Сумма:</b> $${telegramTotal}
+💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "ru")}
 💳 <b>Оплата:</b> Наличные
 🔗 <a href="${bookingLink}">Открыть в админке</a>
 🌍 <a href="${tripLink}">Ссылка на тур</a>`;
 
-const englishTelegramMessage = `🧾 <b>New booking</b>
+      const englishTelegramMessage = `🧾 <b>New booking</b>
 🆔 <b>Booking ID:</b> ${createdBooking!.id}
 🎟️ <b>Trip ID:</b> ${input.tripId}
 👤 <b>Client:</b> ${input.name || "Guest"}
@@ -396,24 +459,23 @@ const englishTelegramMessage = `🧾 <b>New booking</b>
 👨 <b>Adults:</b> ${input.adultsCount}
 👧 <b>Children:</b> ${input.childrenCount}
 👶 <b>Infants:</b> ${input.infantsCount}
-💰 <b>Total:</b> $${telegramTotal}
+💰 <b>Total:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "en")}
 💳 <b>Payment:</b> Cash
 🔗 <a href="${bookingLink}">Open in dashboard</a>
 🌍 <a href="${tripLink}">Trip link</a>`;
 
-await sendBookingTelegramNotification({
-  locale,
-  russianMessage: russianTelegramMessage,
-  englishMessage: englishTelegramMessage,
-});
+      await sendBookingTelegramNotification({
+        locale,
+        russianMessage: russianTelegramMessage,
+        englishMessage: englishTelegramMessage,
+      });
 
       const tEmail = await getTranslations("General.bookingEmail.new");
 
       // Calculate totals for email
-      const totalPeople = input.adultsCount + input.childrenCount + input.infantsCount;
-      const adultTotal = (trip.adultTripPriceInCents / 100) * input.adultsCount;
-      const childTotal = trip.childTripPriceInCents ? (trip.childTripPriceInCents / 100) * input.childrenCount : 0;
-      const emailTotal = adultTotal + childTotal;
+      const totalPeople =
+        input.adultsCount + input.childrenCount + input.infantsCount;
+      const emailTotal = totalPriceInCents / 100;
 
       const emailHtml = await render(
         <BookingEmail
@@ -430,12 +492,15 @@ await sendBookingTelegramNotification({
             adultsCount: input.adultsCount,
             infantsCount: input.infantsCount,
             totalAmount: emailTotal,
+            currency: bookingCurrency,
+            pickup: pickupSnapshot,
+            pickupLabels: pickupLabels(locale),
             tripTitle: trip.titleRu,
             hotelNameAddress: input.hotelNameAddress,
             roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
             additionalNotes: "",
           }}
-        />
+        />,
       );
 
       await sendEmail({
@@ -447,7 +512,7 @@ await sendBookingTelegramNotification({
       return {
         bookingId: createdBooking!.id,
         bookingValue: emailTotal,
-        currency: "USD",
+        currency: bookingCurrency,
         productId: input.tripId,
         message: trip.isConfirmationRequired
           ? t("successMessageWithConfirm")
@@ -516,16 +581,13 @@ await sendBookingTelegramNotification({
       async ({ ctx, input }) =>
         await ctx.db.query.tripBooking.findMany({
           where: ({ tripId, bookingDate }, { and, eq }) =>
-            and(
-              eq(tripId, input.tripId),
-              eq(bookingDate, input.date),
-            ),
+            and(eq(tripId, input.tripId), eq(bookingDate, input.date)),
         }),
     ),
   adminConfirmBooking: adminProcedure
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
-      const userEmailAddress = await ctx.db.transaction(async (tx) => {
+      const notificationBooking = await ctx.db.transaction(async (tx) => {
         await ctx.db
           .update(tripBooking)
           .set({
@@ -541,6 +603,7 @@ await sendBookingTelegramNotification({
             userId: true,
             userEmail: true,
             userName: true,
+            pickupSnapshot: true,
           },
         });
 
@@ -564,7 +627,7 @@ await sendBookingTelegramNotification({
           isCancelled: false,
         });
 
-        return booking.userEmail;
+        return booking;
       });
 
       const t = await getTranslations("General.bookingEmail.accepted");
@@ -581,6 +644,8 @@ await sendBookingTelegramNotification({
             bookingDate: "",
             numberOfPeople: 0,
             totalAmount: 0,
+            pickup: notificationBooking?.pickupSnapshot,
+            pickupLabels: pickupLabels(await getLocale()),
             tripTitle: "",
             hotelNameAddress: "",
             roomNumberOrSpecialRequests: "",
@@ -594,7 +659,7 @@ await sendBookingTelegramNotification({
 
       sendEmail({
         email,
-        to: userEmailAddress ?? "",
+        to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
       });
 
@@ -605,7 +670,7 @@ await sendBookingTelegramNotification({
   adminCancelBooking: adminProcedure
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
-      const userEmailAddress = await ctx.db.transaction(async (tx) => {
+      const notificationBooking = await ctx.db.transaction(async (tx) => {
         const booking = await tx.query.tripBooking.findFirst({
           where: ({ id }, { eq }) => eq(id, input),
           columns: {
@@ -614,6 +679,7 @@ await sendBookingTelegramNotification({
             userId: true,
             userEmail: true,
             userName: true,
+            pickupSnapshot: true,
           },
         });
 
@@ -651,7 +717,7 @@ await sendBookingTelegramNotification({
           isCancelled: true,
         });
 
-        return booking.userEmail;
+        return booking;
       });
 
       const t = await getTranslations("General.bookingEmail.rejected");
@@ -668,6 +734,8 @@ await sendBookingTelegramNotification({
             bookingDate: "",
             numberOfPeople: 0,
             totalAmount: 0,
+            pickup: notificationBooking?.pickupSnapshot,
+            pickupLabels: pickupLabels(await getLocale()),
             tripTitle: "",
             additionalNotes: "",
             adultsCount: 0,
@@ -679,7 +747,7 @@ await sendBookingTelegramNotification({
 
       sendEmail({
         email,
-        to: userEmailAddress ?? "",
+        to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
       });
 
@@ -690,7 +758,7 @@ await sendBookingTelegramNotification({
   adminMarkAsDoneBooking: adminProcedure
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
-      const userEmailAddress = await ctx.db.transaction(async (tx) => {
+      const notificationBooking = await ctx.db.transaction(async (tx) => {
         await ctx.db
           .update(tripBooking)
           .set({
@@ -706,6 +774,7 @@ await sendBookingTelegramNotification({
             userId: true,
             userEmail: true,
             userName: true,
+            pickupSnapshot: true,
           },
         });
 
@@ -728,7 +797,7 @@ await sendBookingTelegramNotification({
           tripTitleRu: trip.titleRu,
         });
 
-        return booking.userEmail;
+        return booking;
       });
 
       const t = await getTranslations("General.bookingEmail.completed");
@@ -745,6 +814,8 @@ await sendBookingTelegramNotification({
             bookingDate: "",
             numberOfPeople: 0,
             totalAmount: 0,
+            pickup: notificationBooking?.pickupSnapshot,
+            pickupLabels: pickupLabels(await getLocale()),
             tripTitle: "",
             additionalNotes: "",
             adultsCount: 0,
@@ -756,13 +827,13 @@ await sendBookingTelegramNotification({
 
       sendEmail({
         email,
-        to: userEmailAddress ?? "",
+        to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
-      })
+      });
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/bookings/${input}`;
 
       await sendTelegramNotification(
-        `📩 New booking confirmed\n<a href="${bookingLink}">View booking</a>`
+        `📩 New booking confirmed\n<a href="${bookingLink}">View booking</a>`,
       );
 
       return {
@@ -808,17 +879,17 @@ await sendBookingTelegramNotification({
         message: "Deleted Successfully",
       };
     }),
-  adminDeleteAcceptedBulk: adminProcedure
-    .mutation(async ({ ctx }) => {
-      const deleted = await ctx.db
-        .delete(tripBooking)
-        .where(eq(tripBooking.status, "accepted" as const));
+  adminDeleteAcceptedBulk: adminProcedure.mutation(async ({ ctx }) => {
+    const deleted = await ctx.db
+      .delete(tripBooking)
+      .where(eq(tripBooking.status, "accepted" as const));
 
-      return {
-        message: "All accepted bookings deleted successfully",
-        count: (deleted as unknown as { rowCount?: number }).rowCount ?? undefined,
-      };
-    }),
+    return {
+      message: "All accepted bookings deleted successfully",
+      count:
+        (deleted as unknown as { rowCount?: number }).rowCount ?? undefined,
+    };
+  }),
 });
 
 async function sendEmail({
@@ -832,10 +903,16 @@ async function sendEmail({
   subject: string;
   copyToAdmin?: boolean;
 }): Promise<void> {
+  if (process.env.KIWI_DISABLE_BOOKING_NOTIFICATIONS === "true" || process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview") return;
   const publicDir = path.join(process.cwd(), "public");
   const emailLogoPath = path.join(publicDir, "email-logo.png");
   const attachments = [
-    { filename: "email-logo.png", path: emailLogoPath, cid: "logo", contentType: "image/png" },
+    {
+      filename: "email-logo.png",
+      path: emailLogoPath,
+      cid: "logo",
+      contentType: "image/png",
+    },
   ];
 
   try {
@@ -876,7 +953,7 @@ async function sendBookingTelegramNotification({
   russianMessage: string;
   englishMessage: string;
 }) {
-  if (locale === "en") {
+  if (locale === "en" || locale === "de") {
     const englishChatId = env.TELEGRAM_ENGLISH_BOOKINGS_CHAT_ID;
 
     if (!englishChatId) {
@@ -897,6 +974,7 @@ async function sendTelegramNotification(
   message: string,
   chatId = env.TELEGRAM_ADMIN_CHAT_ID,
 ) {
+  if (process.env.KIWI_DISABLE_BOOKING_NOTIFICATIONS === "true" || process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview") return;
   const token = env.TELEGRAM_BOT_TOKEN;
 
   if (!token || !chatId) {

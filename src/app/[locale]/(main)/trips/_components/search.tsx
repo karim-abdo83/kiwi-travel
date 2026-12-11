@@ -20,6 +20,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { cn, localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
+import { privateTourLabels, privateToursEnabled, tourSearchLabels } from "@/lib/private-tours";
 import {
   tripSearchFormSchema,
   TripSearchFormValues,
@@ -35,9 +36,11 @@ import { SearchContext } from "./search-provider";
 export function Search({
   initialValue,
   initialCountryIds = [],
+  initialFormat,
 }: {
   initialValue?: string;
   initialCountryIds?: number[];
+  initialFormat?: TripSearchFormValues["format"];
 }) {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
@@ -47,12 +50,14 @@ export function Search({
   const t = useTranslations("TripsPage");
 
   const locale = useLocale();
+  const formatLabels = tourSearchLabels(locale);
   const localeAttribute = localeAttributeFactory(locale);
 
   const form = useForm<TripSearchFormValues>({
     resolver: zodResolver(tripSearchFormSchema),
     defaultValues: {
       search: initialValue,
+      format: initialFormat,
       price: {
         lower: 0,
         greater: 10000,
@@ -188,6 +193,20 @@ export function Search({
 
               {isExtraFiltersOpen && (
                 <div className="mt-4 grid gap-6 border-t pt-4">
+                  {privateToursEnabled && (
+                    <FormField control={form.control} name="format" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t("tripTypesLabel")}</FormLabel>
+                        <FormControl>
+                          <select className="w-full rounded-md border bg-background p-2" {...field} value={field.value ?? "all"}>
+                            <option value="all">{formatLabels.all}</option>
+                            <option value="group">{formatLabels.group}</option>
+                            <option value="private-vip">{privateTourLabels(locale).privateTours}</option>
+                          </select>
+                        </FormControl>
+                      </FormItem>
+                    )} />
+                  )}
                   <FormField
                     control={form.control}
                     name="price"

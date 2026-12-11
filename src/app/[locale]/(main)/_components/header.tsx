@@ -9,13 +9,17 @@ import {
 } from "@clerk/nextjs";
 
 import { useTranslations } from "next-intl";
+import type { CountryDestinationGroup } from "./country-destination-links";
 import { Suspense } from "react";
 import DashboardButton from "./dashboard-button";
 import DesktopNavigation from "./desktop-navigation";
 import DrawerButton from "./drawer-button";
 import LanguageToggle from "./language-toggle";
 import Image from "next/image";
-export const Header = () => {
+export const Header = ({ groups, showPrivateTours }: {
+  groups: CountryDestinationGroup[];
+  showPrivateTours: boolean;
+}) => {
   const t = useTranslations("General.header");
 
   return (
@@ -24,7 +28,7 @@ export const Header = () => {
         <nav className="mx-auto flex h-full w-full max-w-[1440px] items-center justify-between">
           <Link className="flex items-center gap-2" href="/">
             <Image
-              className="-mt-1 block h-auto w-48 sm:w-56"
+              className="-mt-1 block h-auto w-48 sm:w-56 md:w-36 lg:w-56"
               src="/logo.svg"
               alt="Karim Tour"
               width={224}
@@ -32,10 +36,10 @@ export const Header = () => {
               priority
             />
           </Link>
-          <DesktopNavigation />
-          <div className="hidden gap-4 md:flex">
+          <DesktopNavigation groups={groups} showPrivateTours={showPrivateTours} />
+          <div className="hidden gap-2 md:flex lg:gap-4">
             <SignedOut>
-              <SignInButton>
+              <SignInButton mode="redirect">
                 <Button id="sign-in-button-1" variant="outline">
                   {t("signIn")}
                 </Button>
@@ -55,7 +59,7 @@ export const Header = () => {
               <UserButton />
             </SignedIn>
           </div>
-          <DrawerButton />
+          <DrawerButton groups={groups} showPrivateTours={showPrivateTours} />
         </nav>
       </div>
     </header>

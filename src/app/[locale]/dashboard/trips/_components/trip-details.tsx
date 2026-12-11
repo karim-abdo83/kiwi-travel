@@ -254,6 +254,11 @@ export function TripDetails({ trip }: { trip: Trip }) {
                           </TableCell>
                           <TableCell className="font-medium">
                             {request.userEmail}
+                            {request.pickupSnapshot && (
+                              <div className="text-sm text-muted-foreground">
+                                Pickup: {request.pickupSnapshot.label} · {(request.pickupSnapshot.feeInCents / 100).toFixed(2)} {request.pickupSnapshot.currency}
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell>
                             {request.adultsCount}

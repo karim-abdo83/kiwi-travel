@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { TripPrice } from "@/components/trip-price";
+import { TripCardPrice } from "@/components/trip-card-price";
 import { env } from "@/env";
 import { Link } from "@/i18n/routing";
 import { mainImage } from "@/lib/utils";
@@ -158,7 +158,7 @@ export default async function BelekExcursionsAdsPage({
                     {trip.title}
                   </h3>
                   <div className="mt-4 flex items-center justify-between gap-3">
-                    <TripPrice
+                    <TripCardPrice trip={trip} locale={locale}
                       currency="€"
                       salePrice={trip.adultTripPriceInCents / 100}
                       originalPrice={

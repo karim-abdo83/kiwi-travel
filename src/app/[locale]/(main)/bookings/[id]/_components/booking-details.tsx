@@ -1,4 +1,5 @@
 "use client";
+import { pickupLabels } from "@/lib/pickup-pricing";
 import {
   ArrowLeft,
   Calendar,
@@ -10,7 +11,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import { useState } from "react";
 import { AssetGallery } from "@/components/asset-gallery";
 import { ReviewDialog } from "@/components/review-dialog";
@@ -96,6 +97,10 @@ export function BookingDetails({ booking }: { booking: Booking }) {
 
   const adultTotal = adults * adultPrice;
   const childTotal = children * childPrice;
+  const savedTickets = data.ticketPriceSnapshot;
+  const pickup = data.pickupSnapshot;
+  const pickupMoney = pickup && new Intl.NumberFormat(locale, { style: "currency", currency: pickup.currency });
+  const savedMoney = savedTickets && new Intl.NumberFormat(locale, { style: "currency", currency: savedTickets.currency });
 
   const localeMap = {
   ru,
@@ -204,16 +209,30 @@ export function BookingDetails({ booking }: { booking: Booking }) {
                     {t("totalPrice")}
                   </span>
                   <span className="font-bold">
-                    $
-                    {Math.floor(
-                      (data.trip.adultTripPriceInCents * data.adultsCount) / 100,
-                    ) + Math.floor(
-                      (data.trip.childTripPriceInCents * data.childrenCount) / 100,
-                    )}
+                    {pickupMoney && data.totalPriceInCents !== null
+                      ? pickupMoney.format(data.totalPriceInCents / 100)
+                      : savedTickets && savedMoney
+                      ? savedMoney.format(savedTickets.totalPriceInCents / 100)
+                      : `$${((data.totalPriceInCents ?? (data.adultPriceInCents * adults + data.childPriceInCents * children)) / 100).toFixed(2)}`}
                   </span>
                 </div>
                 <Separator />
-                <div className="space-y-1 text-sm">
+                {pickup && pickupMoney && (
+                  <div className="flex justify-between gap-3">
+                    <span>{pickupLabels(locale).area} · {pickup.label}</span>
+                    <span>{pickupMoney.format(pickup.feeInCents / 100)}</span>
+                  </div>
+                )}
+                {savedTickets && savedMoney ? (
+                  <div className="space-y-1 text-sm">
+                    {savedTickets.items.map((item) => (
+                      <div key={item.id} className="flex justify-between gap-3">
+                        <span>{item.labels[locale as keyof typeof item.labels] ?? item.label} ({item.quantity}) × {savedMoney.format(item.unitPriceInCents / 100)}</span>
+                        <span>{savedMoney.format(item.subtotalInCents / 100)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : <div className="space-y-1 text-sm">
                   {adults > 0 && (
                     <div className="flex items-center justify-between">
                       <span>
@@ -244,7 +263,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
                       <span className="font-medium">{t("free")}</span>
                     </div>
                   )}
-                </div>
+                </div>}
               </div>
             </CardContent>
           </Card>

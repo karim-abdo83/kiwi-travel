@@ -35,6 +35,7 @@ import {
   tripBadges,
   tripFormSchema,
   validateTripPrices,
+  maxPartyPriceTiers,
 } from "@/validators/trip-schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
@@ -43,6 +44,7 @@ import { z } from "zod";
 import { useLocale } from "next-intl";
 import { RichTextEditor } from "./rich-text-editor";
 import UploadFilesField, { AssetFile } from "./upload-files-field";
+import { TicketPricingEditor } from "./ticket-pricing-editor";
 import {
   UploadProgressDialog,
   type FileWithProgress,
@@ -53,6 +55,25 @@ const clientFormSchema = tripFormSchema
   .superRefine(validateTripPrices);
 
 type TripFormValues = z.infer<typeof clientFormSchema>;
+
+function describeSaveIssue({ path, message }: z.ZodIssue) {
+  const [field, indexOrPlan, section, categoryIndex, detail, rateField, tier] = path;
+  if (field === "partyPricesInCents") {
+    const size = typeof indexOrPlan === "number" ? `, group size ${indexOrPlan + 1}` : "";
+    return `USD party pricing${size} — ${message}`;
+  }
+  if (field === "ticketPricing" && indexOrPlan === "package") return `Package Pricing — ${message}`;
+  if (field === "ticketPricing") {
+    const language = indexOrPlan === "ru" ? "Русский" : "English / Deutsch";
+    const category = typeof categoryIndex === "number" ? `, category ${categoryIndex + 1}` : "";
+    const name = detail === "labels" && typeof rateField === "string" ? `, ${rateField.toUpperCase()} name` : "";
+    const size = typeof tier === "number" ? `, group size ${tier + 1}` : "";
+    const capacity = section === "capacity" ? ", maximum counted travelers" : "";
+    return `Ticket pricing (${language}${category}${name}${size}${capacity}) — ${message}`;
+  }
+  const label = String(field ?? "Trip").replace(/([a-z])([A-Z])/g, "$1 $2");
+  return `${label[0]!.toUpperCase()}${label.slice(1)} — ${message}`;
+}
 
 interface TripFormProps {
   id?: number;
@@ -70,10 +91,14 @@ export function TripForm({ initialData, id }: TripFormProps) {
 
   const { invalidate } = api.useUtils().trip.adminList;
 
-  const mutationResponse = useCommonMutationResponse("/dashboard/trips", invalidate);
+  const mutationResponse = useCommonMutationResponse(
+    "/dashboard/trips",
+    invalidate,
+  );
   const { mutate: create } = api.trip.adminCreate.useMutation(mutationResponse);
   const { mutate: update } = api.trip.adminUpdate.useMutation(mutationResponse);
 
+  const [saveIssues, setSaveIssues] = useState<string[]>([]);
   const [currentUploadingFileIndex, setCurrentUploadingFileIndex] = useState(0);
   const [filesWithProgress, setFilesWithProgress] = useState<
     FileWithProgress[]
@@ -177,12 +202,15 @@ export function TripForm({ initialData, id }: TripFormProps) {
       titleEn: initialData?.titleEn || "",
       titleRu: initialData?.titleRu || "",
       titleTr: initialData?.titleTr || "",
+      titleDe: initialData?.titleDe || "",
       descriptionEn: initialData?.descriptionEn || "",
       descriptionRu: initialData?.descriptionRu || "",
       descriptionTr: initialData?.descriptionTr || "",
+      descriptionDe: initialData?.descriptionDe || "",
       longDescriptionEn: initialData?.longDescriptionEn || "",
       longDescriptionRu: initialData?.longDescriptionRu || "",
       longDescriptionTr: initialData?.longDescriptionTr || "",
+      longDescriptionDe: initialData?.longDescriptionDe || "",
       features: initialData?.features || [],
       travelTime: initialData?.travelTime || "00:00",
       destinationId: initialData?.destinationId || ("" as any),
@@ -202,8 +230,15 @@ export function TripForm({ initialData, id }: TripFormProps) {
         "Saturday",
       ],
       duration: initialData?.duration || "",
-      isAvailable: initialData?.isAvailable || true,
+      isAvailable: initialData?.isAvailable ?? true,
       isFeatured: initialData?.isFeatured || false,
+      serviceFormat: initialData?.serviceFormat ?? null,
+      isVip: initialData?.isVip ?? false,
+      featuredOnHomepage: initialData?.featuredOnHomepage ?? false,
+      manualQuote: initialData?.manualQuote ?? false,
+      ticketPricing: initialData?.ticketPricing ?? null,
+      pickupAreas: initialData?.pickupAreas ?? [],
+      partyPricesInCents: initialData?.partyPricesInCents ?? [],
       badge: initialData?.badge ?? null,
       isConfirmationRequired: initialData?.isConfirmationRequired || false,
       tripTypes: initialData?.tripTypes || [],
@@ -211,9 +246,11 @@ export function TripForm({ initialData, id }: TripFormProps) {
       pickupPointEn: initialData?.pickupPointEn || "",
       pickupPointRu: initialData?.pickupPointRu || "",
       pickupPointTr: initialData?.pickupPointTr || "",
+      pickupPointDe: initialData?.pickupPointDe || "",
       placeOfReturnEn: initialData?.placeOfReturnEn || "",
       placeOfReturnRu: initialData?.placeOfReturnRu || "",
       placeOfReturnTr: initialData?.placeOfReturnTr || "",
+      placeOfReturnDe: initialData?.placeOfReturnDe || "",
       // size of trip
       sizeOfTrip: initialData?.sizeOfTrip || "",
     },
@@ -249,12 +286,13 @@ export function TripForm({ initialData, id }: TripFormProps) {
   };
 
   const handleSubmit = async (value: TripFormValues) => {
+    setSaveIssues([]);
     try {
       // Ensure slug is properly formatted
       const formattedValue = {
         ...value,
         // Ensure slug is trimmed and in lowercase with hyphens
-        slug: value.slug.trim().toLowerCase().replace(/\s+/g, '-'),
+        slug: value.slug.trim().toLowerCase().replace(/\s+/g, "-"),
       };
       const submitValue = {
         ...formattedValue,
@@ -288,23 +326,28 @@ export function TripForm({ initialData, id }: TripFormProps) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "An error occurred while saving the trip. Please try again.",
+        description:
+          "An error occurred while saving the trip. Please try again.",
       });
     }
   };
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
+      <form onSubmit={form.handleSubmit(handleSubmit, () => {
+        const result = clientFormSchema.safeParse(form.getValues());
+        setSaveIssues(result.success ? [] : result.error.issues.map(describeSaveIssue));
+      })} className="space-y-8">
         {/* Slug */}
         <FormField
           control={form.control}
           name="slug"
-          rules={{ 
+          rules={{
             required: "Slug is required",
             pattern: {
               value: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-              message: "Slug must be a valid URL slug (lowercase letters, numbers, and hyphens only)",
+              message:
+                "Slug must be a valid URL slug (lowercase letters, numbers, and hyphens only)",
             },
             minLength: {
               value: 3,
@@ -320,22 +363,23 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormLabel>Slug</FormLabel>
               <FormControl>
                 <div className="relative">
-                  <Input 
-                    placeholder="my-awesome-trip" 
-                    {...field} 
+                  <Input
+                    placeholder="my-awesome-trip"
+                    {...field}
                     onChange={(e) => {
                       // Automatically format the slug as user types
                       const value = e.target.value
                         .toLowerCase()
-                        .replace(/\s+/g, '-')
-                        .replace(/[^a-z0-9-]/g, '');
+                        .replace(/\s+/g, "-")
+                        .replace(/[^a-z0-9-]/g, "");
                       field.onChange(value);
                     }}
                   />
                 </div>
               </FormControl>
               <FormDescription>
-                A URL-friendly version of the title. Only lowercase letters, numbers, and hyphens are allowed.
+                A URL-friendly version of the title. Only lowercase letters,
+                numbers, and hyphens are allowed.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -372,7 +416,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
             )}
           />
           {/* turkish Title */}
-           <FormField
+          <FormField
             control={form.control}
             name="titleTr"
             render={({ field }) => (
@@ -380,6 +424,19 @@ export function TripForm({ initialData, id }: TripFormProps) {
                 <FormLabel>Turkish Title</FormLabel>
                 <FormControl>
                   <Input placeholder="Enter Turkish title" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="titleDe"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>German Title (optional)</FormLabel>
+                <FormControl>
+                  <Input placeholder="Enter German title" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -421,7 +478,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
               </FormItem>
             )}
           />
-           {/* Turkish Description */}
+          {/* Turkish Description */}
           <FormField
             control={form.control}
             name="descriptionTr"
@@ -433,6 +490,19 @@ export function TripForm({ initialData, id }: TripFormProps) {
                     placeholder="Enter Turkish description"
                     {...field}
                   />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="descriptionDe"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>German Description (optional)</FormLabel>
+                <FormControl>
+                  <Textarea placeholder="Enter German description" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -487,6 +557,23 @@ export function TripForm({ initialData, id }: TripFormProps) {
                   <RichTextEditor
                     placeholder="Enter detailed Turkish description"
                     content={field.value}
+                    setContent={field.onChange}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="longDescriptionDe"
+            render={({ field }) => (
+              <FormItem className="col-span-1 md:col-span-2">
+                <FormLabel>German Long Description (optional)</FormLabel>
+                <FormControl>
+                  <RichTextEditor
+                    placeholder="Enter detailed German description"
+                    content={field.value || ""}
                     setContent={field.onChange}
                   />
                 </FormControl>
@@ -595,9 +682,9 @@ export function TripForm({ initialData, id }: TripFormProps) {
               </FormItem>
             )}
           />
-        
-         {/* Size of trip */}
-            <FormField
+
+          {/* Size of trip */}
+          <FormField
             control={form.control}
             name="sizeOfTrip"
             render={({ field }) => (
@@ -683,7 +770,11 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormItem>
                 <FormLabel>English Pickup Point</FormLabel>
                 <FormControl>
-                  <Input type="text" placeholder="Enter English pickup point" {...field} />
+                  <Input
+                    type="text"
+                    placeholder="Enter English pickup point"
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -698,13 +789,17 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormItem>
                 <FormLabel>Russian Pickup Point</FormLabel>
                 <FormControl>
-                  <Input type="text" placeholder="Enter Russian pickup point" {...field} />
+                  <Input
+                    type="text"
+                    placeholder="Enter Russian pickup point"
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-           {/* Turkish Pickup Point */}
+          {/* Turkish Pickup Point */}
           <FormField
             control={form.control}
             name="pickupPointTr"
@@ -712,7 +807,24 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormItem>
                 <FormLabel>Turkish Pickup Point</FormLabel>
                 <FormControl>
-                  <Input type="text" placeholder="Enter Turkish pickup point" {...field} />
+                  <Input
+                    type="text"
+                    placeholder="Enter Turkish pickup point"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="pickupPointDe"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>German Pickup Point (optional)</FormLabel>
+                <FormControl>
+                  <Input placeholder="Enter German pickup point" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -727,7 +839,11 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormItem>
                 <FormLabel>English Place of Return</FormLabel>
                 <FormControl>
-                  <Input type="text" placeholder="Enter English place of return" {...field} />
+                  <Input
+                    type="text"
+                    placeholder="Enter English place of return"
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -742,7 +858,11 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormItem>
                 <FormLabel>Russian Place of Return</FormLabel>
                 <FormControl>
-                  <Input type="text" placeholder="Enter Russian place of return" {...field} />
+                  <Input
+                    type="text"
+                    placeholder="Enter Russian place of return"
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -756,7 +876,27 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormItem>
                 <FormLabel>Turkish Place of Return</FormLabel>
                 <FormControl>
-                  <Input type="text" placeholder="Enter Turkish place of return" {...field} />
+                  <Input
+                    type="text"
+                    placeholder="Enter Turkish place of return"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="placeOfReturnDe"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>German Place of Return (optional)</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="Enter German place of return"
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -775,7 +915,9 @@ export function TripForm({ initialData, id }: TripFormProps) {
                     type="number"
                     placeholder="Enter price"
                     {...field}
-                    onChange={(e) => field.onChange(Number(e.target.value) || '')}
+                    onChange={(e) =>
+                      field.onChange(Number(e.target.value) || "")
+                    }
                   />
                 </FormControl>
                 <FormDescription>
@@ -811,7 +953,8 @@ export function TripForm({ initialData, id }: TripFormProps) {
                   />
                 </FormControl>
                 <FormDescription>
-                  Enter the English EUR price manually. No currency conversion is applied.
+                  Enter the English EUR price manually. No currency conversion
+                  is applied.
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -862,7 +1005,9 @@ export function TripForm({ initialData, id }: TripFormProps) {
                     type="number"
                     placeholder="Enter price"
                     {...field}
-                    onChange={(e) => field.onChange(Number(e.target.value) || '')}
+                    onChange={(e) =>
+                      field.onChange(Number(e.target.value) || "")
+                    }
                   />
                 </FormControl>
                 <FormDescription>Enter the price (e.g. 10.00)</FormDescription>
@@ -879,12 +1024,12 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormItem>
                 <FormLabel>Child Age</FormLabel>
                 <FormControl>
-                  <Input
-                    placeholder="Enter age"
-                    {...field}
-                  />
+                  <Input placeholder="Enter age" {...field} />
                 </FormControl>
-                <FormDescription>Enter the age or keep it empty if child is not included in the trip plan</FormDescription>
+                <FormDescription>
+                  Enter the age or keep it empty if child is not included in the
+                  trip plan
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -898,12 +1043,12 @@ export function TripForm({ initialData, id }: TripFormProps) {
               <FormItem>
                 <FormLabel>Infant Age</FormLabel>
                 <FormControl>
-                  <Input
-                    placeholder="Enter age"
-                    {...field}
-                  />
+                  <Input placeholder="Enter age" {...field} />
                 </FormControl>
-                <FormDescription>Enter the age or keep it empty if infant is not included in the trip plan</FormDescription>
+                <FormDescription>
+                  Enter the age or keep it empty if infant is not included in
+                  the trip plan
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -950,6 +1095,122 @@ export function TripForm({ initialData, id }: TripFormProps) {
               </FormItem>
             )}
           />
+
+          <FormField
+            control={form.control}
+            name="serviceFormat"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Tour format</FormLabel>
+                <Select
+                  value={field.value ?? "unclassified"}
+                  onValueChange={(value) =>
+                    field.onChange(value === "unclassified" ? null : value)
+                  }
+                >
+                  <FormControl>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="unclassified">Unclassified</SelectItem>
+                    <SelectItem value="group">Group</SelectItem>
+                    <SelectItem value="private">Private</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          {([
+            ["isVip", "VIP"],
+            ["featuredOnHomepage", "Featured on homepage"],
+            ["manualQuote", "Request a quote"],
+          ] as const).map(([name, label]) => (
+            <FormField
+              key={name}
+              control={form.control}
+              name={name}
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2">
+                  <FormControl>
+                    <Switch
+                      checked={field.value ?? false}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormLabel>{label}</FormLabel>
+                </FormItem>
+              )}
+            />
+          ))}
+
+          <FormField
+            control={form.control}
+            name="partyPricesInCents"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Party pricing in USD cents, per person</FormLabel>
+                <FormControl>
+                  <Input
+                    defaultValue={field.value?.join(", ")}
+                    placeholder="7500, 4000, 3000, 2500"
+                    onChange={(event) => {
+                      const value = event.target.value.trim();
+                      field.onChange(value ? value.split(",").map((entry) => entry.trim() ? Number(entry) : NaN) : []);
+                    }}
+                    onBlur={field.onBlur}
+                  />
+                </FormControl>
+                <FormDescription>Enter up to {maxPartyPriceTiers} prices, one per party size starting at one. Leave blank for standard prices.</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField control={form.control} name="pickupAreas" render={({ field }) => {
+            const areas = field.value ?? [];
+            const primary = form.watch("destinationId");
+            if (!areas.length && form.watch("serviceFormat") !== "private" && !form.watch("isVip")) return <></>;
+            return (
+              <FormItem className="space-y-3 rounded-lg border p-4">
+                <FormLabel>Additional pickup areas</FormLabel>
+                <FormDescription>The primary destination is included. Additional fees apply once per group. Zero means free.</FormDescription>
+                <select className="w-full rounded-md border bg-background p-2" value=""
+                  onChange={(event) => {
+                    const destinationId = Number(event.target.value);
+                    if (destinationId && areas.length < 100) field.onChange([...areas, { destinationId, usdCents: 0, eurCents: 0 }]);
+                  }}>
+                  <option value="">Add an existing destination</option>
+                  {destinations?.filter(({ id }) => id !== primary && !areas.some((area) => area.destinationId === id))
+                    .map((item) => <option key={item.id} value={item.id}>{item.country.nameEn} · {item.nameEn}</option>)}
+                </select>
+                {areas.map((area, index) => (
+                  <div key={area.destinationId} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
+                    <span className="font-medium sm:col-span-2">
+                      {destinations?.find(({ id }) => id === area.destinationId)?.nameEn ?? area.destinationId}
+                    </span>
+                    {([["usdCents", "USD"], ["eurCents", "EUR"]] as const).map(([key, currency]) => (
+                      <label key={key} className="grid gap-1">Fee ({currency})
+                        <Input type="number" min={0} max={10000} step={0.01} value={area[key] / 100}
+                          onChange={(event) => field.onChange(areas.map((item, i) =>
+                            i === index ? { ...item, [key]: Math.round(Number(event.target.value) * 100) } : item))} />
+                      </label>
+                    ))}
+                    <Button type="button" variant="outline" onClick={() => field.onChange(areas.filter((_, i) => i !== index))}>Remove</Button>
+                  </div>
+                ))}
+                <FormMessage />
+              </FormItem>
+            );
+          }} />
+
+          <FormField control={form.control} name="ticketPricing" render={({ field }) => (
+            <FormItem>
+              <TicketPricingEditor value={field.value} onChange={field.onChange}
+                privateOrVip={form.watch("serviceFormat") === "private" || !!form.watch("isVip")}
+                adultPrice={form.watch("adultPrice")} englishAdultPrice={form.watch("englishAdultPrice")} />
+            </FormItem>
+          )} />
 
           {/* Promotional badge */}
           <FormField
@@ -1007,6 +1268,14 @@ export function TripForm({ initialData, id }: TripFormProps) {
           />
         </div>
 
+        {saveIssues.length > 0 && (
+          <div role="alert" className="space-y-1 text-sm text-destructive">
+            <p className="font-medium">Fix these fields to save the trip:</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {saveIssues.map((issue, index) => <li key={index}>{issue}</li>)}
+            </ul>
+          </div>
+        )}
         <Button type="submit" className="w-full md:w-auto">
           Save Trip
         </Button>

@@ -21,7 +21,7 @@ import { PLACEHOLDER_IMAGE } from "@/constants";
 import Image from "next/image";
 
 
-export function TripsList() {
+export function TripsList({ privateToursOnly = false }: { privateToursOnly?: boolean }) {
   const { toast } = useToast();
 
   const { data, refetch } = api.trip.adminList.useQuery();
@@ -213,7 +213,9 @@ export function TripsList() {
       <DataTable
         columns={columns}
         hiddenColumns={["titleEn"]}
-        data={data ?? []}
+        data={(data ?? []).filter(
+          (trip) => !privateToursOnly || trip.serviceFormat === "private" || trip.isVip,
+        )}
         searchColumn="titleEn"
         searchPlaceholder="Search trips..."
       />

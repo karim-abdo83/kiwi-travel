@@ -1,5 +1,13 @@
+import { pickupOptions } from "@/lib/pickup-pricing";
+import { germanTripCard } from "@/lib/seo/german-content";
+import { privateTourListingColumns, privateTourListingCondition } from "@/server/api/private-tour-listing";
+import { germanTripPage } from "@/lib/seo/german-content";
 import { TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { mainImage } from "@/lib/utils";
+import { getCountrySlug } from "@/lib/country-slug";
+import { privateToursEnabled } from "@/lib/private-tours";
+import { destinationHasTours, matchesPickupDestination, matchesTourSearch, tourSearchConditions } from "@/server/api/tour-search-conditions";
+import { filteredTourSearchFormat, parseTourSearch, tourSearchLocationHref } from "@/lib/tour-search";
 import {
   adminProcedure,
   createTRPCRouter,
@@ -9,8 +17,9 @@ import {
   country,
   destination,
   trip,
+  tripPickupArea,
   tripToFeature,
-  tripToTripType
+  tripToTripType,
 } from "@/server/db/schema";
 import {
   days,
@@ -23,13 +32,27 @@ import {
   countDistinct,
   eq,
   gte,
-  ilike,
   inArray,
   lte,
   or,
-  sql
+  sql,
 } from "drizzle-orm";
 import { z } from "zod";
+
+const cardPricingColumns = {
+  serviceFormat: trip.serviceFormat,
+  isVip: trip.isVip,
+  manualQuote: trip.manualQuote,
+  partyPricesInCents: trip.partyPricesInCents,
+  ticketPricing: trip.ticketPricing,
+};
+const cardPricingFields = {
+  serviceFormat: true,
+  isVip: true,
+  manualQuote: true,
+  partyPricesInCents: true,
+  ticketPricing: true,
+} as const;
 
 export const tripRouter = createTRPCRouter({
   adminList: adminProcedure.query(async ({ ctx }) => {
@@ -52,6 +75,8 @@ export const tripRouter = createTRPCRouter({
         adultTripPriceInCents: true,
         isAvailable: true,
         isFeatured: true,
+        serviceFormat: true,
+        isVip: true,
         isConfirmationRequired: true,
       },
     });
@@ -62,6 +87,7 @@ export const tripRouter = createTRPCRouter({
         where: ({ id }, { eq }) => eq(id, input),
         with: {
           destination: true,
+          pickupAreas: { columns: { destinationId: true, usdCents: true, eurCents: true } },
           features: true,
           tripTypes: true,
         },
@@ -104,11 +130,12 @@ export const tripRouter = createTRPCRouter({
   adminCreate: adminProcedure
     .input(tripFormSchema.superRefine(validateTripPrices))
     .mutation(async ({ input, ctx }) => {
+      const { pickupAreas, ...tripInput } = input;
       await ctx.db.transaction(async (tx) => {
         const result = await tx
           .insert(trip)
           .values({
-            ...input,
+            ...tripInput,
             assetsUrls: input.assets,
             adultTripPriceInCents: Math.floor(input.adultPrice * 100),
             englishAdultTripPriceInCents:
@@ -124,6 +151,7 @@ export const tripRouter = createTRPCRouter({
           .returning({ id: trip.id });
 
         const tripId = result[0]!.id;
+        if (pickupAreas?.length) await tx.insert(tripPickupArea).values(pickupAreas.map((area) => ({ ...area, tripId })));
 
         await tx.insert(tripToFeature).values(
           input.features.map((featureId) => ({
@@ -133,10 +161,10 @@ export const tripRouter = createTRPCRouter({
         );
 
         await tx.insert(tripToTripType).values(
-          input.tripTypes.map(tripTypeId => ({
+          input.tripTypes.map((tripTypeId) => ({
             tripId,
             tripTypeId,
-          }))
+          })),
         );
       });
 
@@ -151,11 +179,12 @@ export const tripRouter = createTRPCRouter({
         .superRefine(validateTripPrices),
     )
     .mutation(async ({ ctx, input }) => {
+      const { pickupAreas, ...tripInput } = input;
       await ctx.db.transaction(async (tx) => {
         await tx
           .update(trip)
           .set({
-            ...input,
+            ...tripInput,
             assetsUrls: input.assets,
             adultTripPriceInCents: Math.floor(input.adultPrice * 100),
             englishAdultTripPriceInCents:
@@ -169,6 +198,11 @@ export const tripRouter = createTRPCRouter({
             childTripPriceInCents: Math.floor(input.childPrice * 100),
           })
           .where(eq(trip.id, input.id));
+
+        if (pickupAreas !== undefined) {
+          await tx.delete(tripPickupArea).where(eq(tripPickupArea.tripId, input.id));
+          if (pickupAreas.length) await tx.insert(tripPickupArea).values(pickupAreas.map((area) => ({ ...area, tripId: input.id })));
+        }
 
         await tx
           .delete(tripToFeature)
@@ -186,10 +220,10 @@ export const tripRouter = createTRPCRouter({
         );
 
         await tx.insert(tripToTripType).values(
-          input.tripTypes.map(tripTypeId => ({
+          input.tripTypes.map((tripTypeId) => ({
             tripId: input.id,
             tripTypeId,
-          }))
+          })),
         );
       });
 
@@ -207,64 +241,79 @@ export const tripRouter = createTRPCRouter({
       };
     }),
   adminDuplicate: adminProcedure
-  .input(z.number())
-  .mutation(async ({ ctx, input }) => {
-    const original = await ctx.db.query.trip.findFirst({
-      where: (fields, { eq }) => eq(fields.id, input),
-    });
+    .input(z.number())
+    .mutation(async ({ ctx, input }) => {
+      const original = await ctx.db.query.trip.findFirst({
+        where: (fields, { eq }) => eq(fields.id, input),
+      });
 
-    if (!original) throw new Error("Trip not found");
+      if (!original) throw new Error("Trip not found");
 
-    // Убираем id из original
-    const { id, createdAt, updatedAt, ...rest } = original;
+      // Убираем id из original
+      const { id, createdAt, updatedAt, ...rest } = original;
 
-    const duplicated = await ctx.db
-      .insert(trip)
-      .values({
-        ...rest,
-        titleEn: original.titleEn + " (Copy)",
-        titleRu: original.titleRu + " (Copy)",
-        assetsUrls: original.assetsUrls,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning({ id: trip.id });
+      const duplicated = await ctx.db
+        .insert(trip)
+        .values({
+          ...rest,
+          titleEn: original.titleEn + " (Copy)",
+          titleRu: original.titleRu + " (Copy)",
+          assetsUrls: original.assetsUrls,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .returning({ id: trip.id });
 
-    if (!duplicated[0]) {
-      throw new Error("Trip duplication failed");
-    }
+      if (!duplicated[0]) {
+        throw new Error("Trip duplication failed");
+      }
 
-    return {
-      message: "Trip duplicated successfully",
-      tripId: duplicated[0].id,
-    };
-  }),
-  listRssFeed: publicProcedure.input(z.enum(["en", "ru"])).query(({ ctx, input }) => ctx.db.query.trip.findMany({
-    columns: input === "en" ? ({
-      id: true,
-      slug: true,
-      createdAt: true,
-      titleEn: true,
-      descriptionEn: true,
-      adultTripPriceInCents: true,
-    }) : ({
-      id: true,
-      slug: true,
-      createdAt: true,
-      titleRu: true,
-      descriptionRu: true,
-      adultTripPriceInCents: true,
+      return {
+        message: "Trip duplicated successfully",
+        tripId: duplicated[0].id,
+      };
     }),
-    orderBy: (fields, { desc }) => desc(fields.isFeatured),
-    limit: 500,
-  }).then(res => res.map(item => ({
-    id: item.id,
-    slug: item.slug,
-    price: Math.floor(item.adultTripPriceInCents / 100),
-    createdAt: item.createdAt,
-    title: ('titleEn' in item ? item.titleEn : (item as any).titleRu) as string,
-    description: ('descriptionEn' in item ? item.descriptionEn : (item as any).descriptionRu) as string,
-  })))),
+  listRssFeed: publicProcedure
+    .input(z.enum(["en", "ru"]))
+    .query(({ ctx, input }) =>
+      ctx.db.query.trip
+        .findMany({
+          columns:
+            input === "en"
+              ? {
+                  id: true,
+                  slug: true,
+                  createdAt: true,
+                  titleEn: true,
+                  descriptionEn: true,
+                  adultTripPriceInCents: true,
+                }
+              : {
+                  id: true,
+                  slug: true,
+                  createdAt: true,
+                  titleRu: true,
+                  descriptionRu: true,
+                  adultTripPriceInCents: true,
+                },
+          orderBy: (fields, { desc }) => desc(fields.isFeatured),
+          limit: 500,
+        })
+        .then((res) =>
+          res.map((item) => ({
+            id: item.id,
+            slug: item.slug,
+            price: Math.floor(item.adultTripPriceInCents / 100),
+            createdAt: item.createdAt,
+            title: ("titleEn" in item
+              ? item.titleEn
+              : (item as any).titleRu) as string,
+            description: ("descriptionEn" in item
+              ? item.descriptionEn
+              : (item as any).descriptionRu) as string,
+          })),
+        ),
+    ),
   listSearch: publicProcedure
     .input(tripSearchFormSchema)
     .query(async ({ ctx, input }) => {
@@ -298,27 +347,14 @@ export const tripRouter = createTRPCRouter({
           ? inArray(country.id, input.countries)
           : undefined;
 
-      const searchCondition =
-        input.search !== undefined && input.search.length !== 0
-          ? or(
-              ilike(trip.titleEn, `%${input.search}%`),
-              ilike(trip.titleRu, `%${input.search}%`),
-              ilike(destination.nameEn, `%${input.search}%`),
-              ilike(destination.nameRu, `%${input.search}%`),
-              ilike(country.nameEn, `%${input.search}%`),
-              ilike(country.nameRu, `%${input.search}%`),
-            )
-          : undefined;
-
       const conditions = and(
-        eq(trip.isAvailable, true),
+        tourSearchConditions(input.search, input.format),
         dateCondition,
         typeCondition,
         priceLowerCondition,
         priceGreaterCondition,
         destinationsCondition,
         countriesCondition,
-        searchCondition,
       );
 
       // ========= pagination control ==========
@@ -343,15 +379,20 @@ export const tripRouter = createTRPCRouter({
       const calculateReviewsValueAndCount = (tripId: number) => {
         const arr = _reviews.filter((r) => r.tripId === tripId);
 
-        const res = arr.reduce((acc, curr) => acc + curr.ratingValue, 0) / arr.length;
+        const res =
+          arr.reduce((acc, curr) => acc + curr.ratingValue, 0) / arr.length;
 
-        return isNaN(res) ? {
-          reviewsValue: 0,
-          reviewsCount: 0,
-        } : {
-          reviewsValue: arr.reduce((acc, curr) => acc + curr.ratingValue, 0) / arr.length,
-          reviewsCount: arr.length,
-        };
+        return isNaN(res)
+          ? {
+              reviewsValue: 0,
+              reviewsCount: 0,
+            }
+          : {
+              reviewsValue:
+                arr.reduce((acc, curr) => acc + curr.ratingValue, 0) /
+                arr.length,
+              reviewsCount: arr.length,
+            };
       };
 
       return await ctx.db
@@ -360,7 +401,10 @@ export const tripRouter = createTRPCRouter({
           slug: trip.slug,
           titleEn: trip.titleEn,
           titleRu: trip.titleRu,
+          titleDe: trip.titleDe,
+          titleTr: trip.titleTr,
           assets: trip.assetsUrls,
+          ...cardPricingColumns,
           priceInCents: trip.adultTripPriceInCents,
           englishPriceInCents: trip.englishAdultTripPriceInCents,
           originalPriceInCents: trip.originalAdultTripPriceInCents,
@@ -371,6 +415,10 @@ export const tripRouter = createTRPCRouter({
           countryRu: country.nameRu,
           destinationEn: destination.nameEn,
           destinationRu: destination.nameRu,
+          countryDe: country.nameDe,
+          countryTr: country.nameTr,
+          destinationDe: destination.nameDe,
+          destinationTr: destination.nameTr,
           destinationId: destination.id,
           destinationSlug: destination.slug,
         })
@@ -385,17 +433,29 @@ export const tripRouter = createTRPCRouter({
         .then((result) => ({
           totalCount: totalCountResult[0]?.count ?? 0,
           items: result.map((item) => {
-            const { reviewsCount, reviewsValue } = calculateReviewsValueAndCount(item.id);
+            const { reviewsCount, reviewsValue } =
+              calculateReviewsValueAndCount(item.id);
 
             return {
               id: item.id,
+              serviceFormat: item.serviceFormat,
+              isVip: item.isVip,
+              manualQuote: item.manualQuote,
+              partyPricesInCents: item.partyPricesInCents,
+              ticketPricing: item.ticketPricing,
+              adultTripPriceInCents: item.priceInCents,
+              englishAdultTripPriceInCents: item.englishPriceInCents,
               slug: item.slug,
               titleEn: item.titleEn,
               titleRu: item.titleRu,
+              titleDe: item.titleDe,
+              titleTr: item.titleTr,
               destinationId: item.destinationId,
               destinationSlug: item.destinationSlug,
               locationEn: `${item.countryEn}, ${item.destinationEn}`,
               locationRu: `${item.countryRu}, ${item.destinationRu}`,
+              locationDe: item.destinationDe ? `${item.countryDe ?? item.countryEn}, ${item.destinationDe}` : null,
+              locationTr: item.destinationTr ? `${item.countryTr || item.countryEn}, ${item.destinationTr}` : null,
               price: Math.floor(item.priceInCents / 100),
               englishPrice: Math.floor(
                 (item.englishPriceInCents ?? item.priceInCents) / 100,
@@ -410,9 +470,73 @@ export const tripRouter = createTRPCRouter({
               image: mainImage(item.assets),
               reviewsValue,
               reviewsCount,
-            }
+            };
           }),
         }));
+    }),
+  searchSuggestions: publicProcedure
+    .input(tripSearchFormSchema.pick({ search: true, format: true }))
+    .query(async ({ ctx, input }) => {
+      if (!input.search || input.search.trim().length < 2) return { locations: [], tours: [] };
+      const { text, format } = parseTourSearch(input.search, input.format);
+      if (!text) return { locations: [], tours: [] };
+      const category = privateToursEnabled ? filteredTourSearchFormat(format) : undefined;
+      const countryNames = { en: country.nameEn, ru: country.nameRu, de: country.nameDe, tr: country.nameTr };
+      const cityNames = { en: destination.nameEn, ru: destination.nameRu, de: destination.nameDe, tr: destination.nameTr };
+      // Look up places directly so the tour limit and availability cannot hide them.
+      const countries = ctx.db.select(countryNames).from(country)
+        .where(and(matchesTourSearch(text, Object.values(countryNames)), category ? sql`exists (
+          select 1 from ${destination}
+          where ${destination.countryId} = ${country.id} and ${destinationHasTours(category)}
+        )` : undefined))
+        .orderBy(country.id).limit(8);
+      const cities = ctx.db.select({ slug: destination.slug, names: cityNames })
+        .from(destination).innerJoin(country, eq(destination.countryId, country.id))
+        .where(and(
+          matchesTourSearch(text, [...Object.values(cityNames), destination.slug, ...Object.values(countryNames)]),
+          category ? destinationHasTours(category) : undefined,
+        ))
+        .orderBy(destination.id).limit(8);
+      const tours = ctx.db.select({
+        id: trip.id, slug: trip.slug,
+        title: { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr },
+        city: cityNames,
+        country: countryNames,
+      }).from(trip)
+        .innerJoin(destination, eq(trip.destinationId, destination.id))
+        .innerJoin(country, eq(destination.countryId, country.id))
+        .where(tourSearchConditions(input.search, input.format))
+        .orderBy(trip.id).limit(8);
+      const [countryMatches, cityMatches, tourMatches] = await Promise.all([countries, cities, tours]);
+      return {
+        locations: [
+          ...countryMatches.map((names) => ({
+            href: tourSearchLocationHref(`/destinations/country/${getCountrySlug({ nameEn: names.en, nameRu: names.ru, nameTr: names.tr, nameDe: names.de })}`, category),
+            names,
+          })),
+          ...cityMatches.map(({ slug, names }) => ({ href: tourSearchLocationHref(`/destinations/${slug}`, category), names })),
+        ],
+        tours: tourMatches,
+      };
+    }),
+  listPrivateTours: publicProcedure
+    .input(z.object({ locale: z.enum(["en", "ru", "de", "tr"]), featured: z.boolean() }))
+    .query(async ({ ctx, input }) => {
+      if (!privateToursEnabled) return [];
+      const { title, city, countryName } = privateTourListingColumns(input.locale);
+      return ctx.db
+        .select({ id: trip.id, slug: trip.slug, title, city, countryName,
+          cityId: destination.id, countryId: country.id, assets: trip.assetsUrls,
+          duration: trip.duration, confirmation: trip.isConfirmationRequired,
+          adultTripPriceInCents: trip.adultTripPriceInCents,
+          englishAdultTripPriceInCents: trip.englishAdultTripPriceInCents,
+          ...cardPricingColumns })
+        .from(trip)
+        .innerJoin(destination, eq(trip.destinationId, destination.id))
+        .innerJoin(country, eq(destination.countryId, country.id))
+        .where(privateTourListingCondition(input.locale, input.featured))
+        .orderBy(countryName, city, trip.id)
+        .then((rows) => rows.map(({ assets, ...row }) => ({ ...row, image: mainImage(assets) })));
     }),
   listFeatured: publicProcedure.query(
     async ({ ctx }) =>
@@ -420,10 +544,12 @@ export const tripRouter = createTRPCRouter({
         .findMany({
           where: ({ isFeatured }, { eq }) => eq(isFeatured, true),
           columns: {
+            ...cardPricingFields,
             id: true,
             slug: true,
             titleEn: true,
             titleRu: true,
+            titleDe: true,
             adultTripPriceInCents: true,
             englishAdultTripPriceInCents: true,
             originalAdultTripPriceInCents: true,
@@ -432,7 +558,8 @@ export const tripRouter = createTRPCRouter({
           },
           with: {
             reviews: {
-              where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),
+              where: ({ isHiddenByAdmin }, { eq }) =>
+                eq(isHiddenByAdmin, false),
               columns: {
                 ratingValue: true,
               },
@@ -441,13 +568,23 @@ export const tripRouter = createTRPCRouter({
         })
         .then((res) =>
           res.map((item) => {
-            const _reviewsValue = item.reviews.reduce((acc, curr) => acc + curr.ratingValue, 0) / item.reviews.length;
+            const _reviewsValue =
+              item.reviews.reduce((acc, curr) => acc + curr.ratingValue, 0) /
+              item.reviews.length;
 
             return {
               id: item.id,
+              serviceFormat: item.serviceFormat,
+              isVip: item.isVip,
+              manualQuote: item.manualQuote,
+              partyPricesInCents: item.partyPricesInCents,
+              ticketPricing: item.ticketPricing,
+              adultTripPriceInCents: item.adultTripPriceInCents,
+              englishAdultTripPriceInCents: item.englishAdultTripPriceInCents,
               slug: item.slug,
               titleEn: item.titleEn,
               titleRu: item.titleRu,
+              titleDe: item.titleDe,
               price: Math.floor(item.adultTripPriceInCents / 100),
               englishPrice: Math.floor(
                 (item.englishAdultTripPriceInCents ??
@@ -460,70 +597,110 @@ export const tripRouter = createTRPCRouter({
               badge: item.badge,
               image: mainImage(item.assetsUrls),
               reviewsValue: isNaN(_reviewsValue) ? 0 : _reviewsValue,
-            }
+            };
           }),
         ),
   ),
-  listByDestination: publicProcedure.input(z.string()).query(
-    async ({ ctx, input }) =>
-      await ctx.db.query.destination.findFirst({
-        where: ({ slug }, { eq }) => eq(slug, input),
-        with: {
-          trips: {
-            columns: {
-              id: true,
-              slug: true,
-              titleEn: true,
-              titleRu: true,
-              descriptionEn: true,
-              descriptionRu: true,
-              duration: true,
-              adultTripPriceInCents: true,
-              englishAdultTripPriceInCents: true,
-              originalAdultTripPriceInCents: true,
-              badge: true,
-              assetsUrls: true,
-              isFeatured: true,
-            },
-            with: {
-              tripTypes: {
-                with: {
-                  tripType: true,
+  listByDestination: publicProcedure.input(z.union([
+    z.string(),
+    z.object({ slug: z.string(), format: z.enum(["group", "private-vip"]).optional(), germanCards: z.boolean().optional() }),
+  ])).query(
+    async ({ ctx, input }) => {
+      const slug = typeof input === "string" ? input : input.slug;
+      const filtered = typeof input !== "string" && input.format && privateToursEnabled;
+      const germanCards = typeof input !== "string" && input.germanCards;
+      const primary = await ctx.db.query.destination.findFirst({
+        where: eq(destination.slug, slug), columns: { id: true },
+      });
+      if (!primary) return undefined;
+      const allowMapped = privateToursEnabled && (!filtered || input.format === "private-vip");
+      const eligible = await ctx.db.select({ id: trip.id }).from(trip).where(and(
+        or(eq(trip.destinationId, primary.id), allowMapped ? matchesPickupDestination(primary.id) : undefined),
+        filtered ? tourSearchConditions("", input.format) : undefined,
+      ));
+      const [place, records] = await Promise.all([
+        ctx.db.query.destination.findFirst({ where: eq(destination.id, primary.id) }),
+        ctx.db.query.trip.findMany({
+          where: inArray(trip.id, eligible.map(({ id }) => id)),
+              columns: {
+                ...cardPricingFields,
+                id: true,
+                destinationId: true,
+                slug: true,
+                titleEn: true,
+                titleRu: true,
+                titleDe: true,
+                descriptionEn: true,
+                descriptionRu: true,
+                descriptionDe: true,
+                duration: true,
+                adultTripPriceInCents: true,
+                englishAdultTripPriceInCents: true,
+                originalAdultTripPriceInCents: true,
+                badge: true,
+                assetsUrls: true,
+                isFeatured: true,
+              },
+              with: {
+                tripTypes: {
+                  with: {
+                    tripType: true,
+                  },
+                },
+                reviews: {
+                  where: ({ isHiddenByAdmin }, { eq }) =>
+                    eq(isHiddenByAdmin, false),
+                  columns: {
+                    ratingValue: true,
+                  },
                 },
               },
-              reviews: {
-                where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),
-                columns: {
-                  ratingValue: true,
-                },
-              },
-            },
-          },
-        },
-      }).then((destination) => {
-        if (!destination) return destination;
-
-        return {
-          ...destination,
-          trips: destination.trips.map(({ reviews, ...trip }) => ({
-            ...trip,
-            reviewsValue: reviews.length
-              ? reviews.reduce((sum, review) => sum + review.ratingValue, 0) / reviews.length
-              : 0,
+        }),
+      ]);
+      if (!place) return undefined;
+      return {
+        ...place,
+        trips: records.filter((record) => !germanCards || record.destinationId === primary.id || germanTripCard(record))
+          .map(({ reviews, titleDe, descriptionDe, ...record }) => ({
+            ...record,
+            titleDe: filtered || germanCards ? titleDe : undefined,
+            descriptionDe: filtered || germanCards ? descriptionDe : undefined,
+            reviewsValue: reviews.length ? reviews.reduce((sum, review) => sum + review.ratingValue, 0) / reviews.length : 0,
             reviewsCount: reviews.length,
           })),
-        };
-      }),
-  ),
-  listStaticParams: publicProcedure.query(async ({ ctx }) => ctx.db.query.trip.findMany({
-    where: ({ isAvailable }, { eq }) => eq(isAvailable, true),
-    columns: {
-      id: true,
-      slug: true,
-      titleTr: true,
-      updatedAt: true,
+      };
     },
-  })),
+  ),
+  listStaticParams: publicProcedure.query(async ({ ctx }) => {
+    const [published, germanCandidates] = await Promise.all([
+      ctx.db.query.trip.findMany({
+        where: eq(trip.isAvailable, true),
+        columns: { id: true, slug: true, titleTr: true, updatedAt: true },
+      }),
+      ctx.db.query.trip.findMany({
+        where: and(eq(trip.isAvailable, true), sql`trim(${trip.titleDe}) <> ''`),
+        columns: {
+          id: true,
+          titleDe: true,
+          descriptionEn: true,
+          descriptionDe: true,
+          longDescriptionEn: true,
+          longDescriptionDe: true,
+          pickupPointEn: true,
+          pickupPointDe: true,
+          placeOfReturnEn: true,
+          placeOfReturnDe: true,
+        },
+        with: {
+          destination: { columns: { nameDe: true }, with: { country: { columns: { nameDe: true } } } },
+          features: { columns: {}, with: { feature: { columns: { contentDe: true } } } },
+          tripTypes: { columns: {}, with: { tripType: { columns: { nameDe: true } } } },
+        },
+      }),
+    ]);
+    const translatedIds = new Set(germanCandidates.filter(germanTripPage).map(({ id }) => id));
+    return published.map((item) => ({ ...item, german: translatedIds.has(item.id) }));
+  }),
   view: publicProcedure.input(z.number().int()).query(
     async ({ ctx, input }) =>
       await ctx.db.query.trip.findFirst({
@@ -550,6 +727,17 @@ export const tripRouter = createTRPCRouter({
         },
       }),
   ),
+  pickupOptions: publicProcedure
+    .input(z.object({ tripId: z.number().int(), locale: z.enum(["en", "ru", "de", "tr"]) }))
+    .query(async ({ ctx, input }) => {
+      if (!privateToursEnabled) return [];
+      const record = await ctx.db.query.trip.findFirst({
+        where: and(eq(trip.id, input.tripId), eq(trip.isAvailable, true), or(eq(trip.serviceFormat, "private"), eq(trip.isVip, true))),
+        columns: {},
+        with: { destination: true, pickupAreas: { with: { destination: true }, orderBy: (fields, { asc }) => [asc(fields.destinationId)] } },
+      });
+      return record ? pickupOptions(record.destination, record.pickupAreas, input.locale) : [];
+    }),
   viewBySlug: publicProcedure.input(z.string()).query(
     async ({ ctx, input }) =>
       await ctx.db.query.trip.findFirst({
@@ -577,20 +765,21 @@ export const tripRouter = createTRPCRouter({
       }),
   ),
   similar: publicProcedure.input(z.number().int()).query(
-    async ({ ctx, input }) => await ctx.db.query.trip.findMany({
-      where: ({ destinationId }, { eq }) => eq(destinationId, input),
-      limit: 4,
-      orderBy: sql`random()`,
-      // columns: {
-      //   id: true,
-      //   titleEn: true,
-      //   titleRu: true,
-      //   adultTripPriceInCents: true,
-      //   assetsUrls: true,
-      //   duration: true,
-      //   descriptionEn: true,
-      //   descriptionRu: true,
-      // },
-    })
+    async ({ ctx, input }) =>
+      await ctx.db.query.trip.findMany({
+        where: ({ destinationId }, { eq }) => eq(destinationId, input),
+        limit: 4,
+        orderBy: sql`random()`,
+        // columns: {
+        //   id: true,
+        //   titleEn: true,
+        //   titleRu: true,
+        //   adultTripPriceInCents: true,
+        //   assetsUrls: true,
+        //   duration: true,
+        //   descriptionEn: true,
+        //   descriptionRu: true,
+        // },
+      }),
   ),
 });

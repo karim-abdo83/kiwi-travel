@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "private-vip-tours-preview": false,
+      "codex/vip-ticket-pricing-search-preview": false
+    }
+  }
+}

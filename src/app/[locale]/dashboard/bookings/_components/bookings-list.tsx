@@ -104,6 +104,15 @@ export const BookingsList = () => {
       ),
     },
     {
+      id: "pickup",
+      header: "Pickup area",
+      cell: ({ row }) => {
+        const pickup = row.original.pickupSnapshot;
+        if (!pickup) return "—";
+        return `${pickup.label} · ${(pickup.feeInCents / 100).toFixed(2)} ${pickup.currency}`;
+      },
+    },
+    {
       accessorKey: "createdAt",
       header: "Created At",
       cell: ({ row }) => format(row.original.createdAt, "yyyy-MM-dd hh:mm a"),

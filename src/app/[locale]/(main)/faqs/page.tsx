@@ -1,3 +1,4 @@
+import { germanStaticEligible } from "@/lib/seo/german-catalog";
 import type { Metadata } from "next";
 import type { WithContext, FAQPage as FAQPageSchema } from "schema-dts";
 
@@ -11,7 +12,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/server";
 import { env } from "@/env";
-import { buildAlternates } from "@/lib/seo/alternates";
+import { localizedSeo } from "@/lib/seo/alternates";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("FAQsPage");
@@ -26,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: buildAlternates("/faqs", locale),
+    ...localizedSeo("/faqs", locale, ["en", "ru", "tr"], await germanStaticEligible("/faqs").catch(() => false)),
     openGraph: {
       title,
       description,

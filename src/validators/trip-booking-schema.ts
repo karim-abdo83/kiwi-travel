@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ticketSelectionSchema } from "@/lib/ticket-pricing";
 
 
 const tripBookingFields = {
@@ -10,9 +11,10 @@ const tripBookingFields = {
     .number({
       required_error: "Please select number of adults",
     })
+    .int()
     .min(1, "At least 1 adult is required"),
-  childrenCount: z.number(),
-  infantsCount: z.number(),
+  childrenCount: z.number().int().nonnegative(),
+  infantsCount: z.number().int().nonnegative(),
   phone: z
     .string()
     .min(1, "Phone number is required")
@@ -24,6 +26,11 @@ const tripBookingFields = {
   hotelNameAddress: z.string().optional(),
   roomNumberOrSpecialRequests: z.string().optional(),
   attribution: z.string().max(10000).optional(),
+  ticketSelection: ticketSelectionSchema.optional(),
+  pricingLocale: z.enum(["en", "ru", "de", "tr"]).optional(),
+  pickupDestinationId: z.number().int().positive().optional(),
+  expectedPickupTotal: z.object({ currency: z.enum(["USD", "EUR"]), cents: z.number().int().nonnegative() }).optional(),
+  expectedTicketTotal: z.object({ currency: z.enum(["USD", "EUR"]), cents: z.number().int().nonnegative() }).optional(),
 };
 
 const bookingDateSchema = z

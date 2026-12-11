@@ -1,3 +1,9 @@
+import { destinationHref } from "@/lib/destination-url";
+import { api } from "@/trpc/server";
+import { getCountrySlug } from "@/lib/country-slug";
+import { searchDisplayName } from "@/lib/tour-search";
+import { privateTourCounts } from "@/lib/seo/private-tour-eligibility";
+import type { AppLocale } from "@/lib/seo/alternates";
 import { routing } from "@/i18n/routing";
 import Header from "./_components/header";
 import Footer from "./_components/footer";
@@ -5,7 +11,7 @@ import ReviewFeedback from "./_components/review-feedback";
 import ConfirmFeedback from "./_components/confirm-feedback";
 import ContactsSidebar from "./_components/contacts-sidebar";
 import { PageParams } from "@/types/page-params";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Metadata } from "next";
 import { env } from "@/env";
 import { auth } from "@clerk/nextjs/server";
@@ -45,11 +51,30 @@ export default async function MainLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { userId } = await auth();
+  const [{ userId }, locale, countries, destinations, counts] = await Promise.all([
+    auth(),
+    getLocale() as Promise<AppLocale>,
+    api.country.list().catch(() => []),
+    api.destination.list({}).catch(() => []),
+    privateTourCounts().catch(() => undefined),
+  ]);
+  const displayName = ({ nameEn, nameRu, nameTr, nameDe }: {
+    nameEn: string; nameRu: string; nameTr: string; nameDe: string | null;
+  }) => searchDisplayName(locale, { en: nameEn, ru: nameRu, tr: nameTr, de: nameDe });
+  const groups = countries.map((country) => ({
+    id: country.id,
+    name: displayName(country),
+    href: `/destinations/country/${getCountrySlug(country)}`,
+    destinations: destinations.filter((destination) => destination.countryId === country.id).map((destination) => ({
+      id: destination.id,
+      name: displayName(destination),
+      href: destinationHref(destination.slug),
+    })),
+  }));
 
   return (
     <>
-      <Header />
+      <Header groups={groups} showPrivateTours={(counts?.[locale] ?? 0) > 0} />
       {children}
       <Footer />
       {

@@ -9,10 +9,11 @@ import {
 } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripPrice } from "@/components/trip-price";
+import { TripCardPrice } from "@/components/trip-card-price";
 import { PLACEHOLDER_IMAGE, TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { Link } from "@/i18n/routing";
-import { formatRating, localeAttributeFactory } from "@/lib/utils";
+import { searchDisplayName } from "@/lib/tour-search";
+import { formatRating } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import {
   Calendar,
@@ -40,7 +41,6 @@ export function TripResults() {
   );
 
   const locale = useLocale();
-  const localeAttribute = localeAttributeFactory(locale);
 
   if (!data || isLoading) {
     return (
@@ -122,7 +122,7 @@ export function TripResults() {
                 <TripCardBadge badge={trip.badge} />
                 <Image
                   src={trip.image || PLACEHOLDER_IMAGE}
-                  alt={localeAttribute(trip, "title")}
+                  alt={searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
                   fill
                   className="object-cover"
                 />
@@ -131,26 +131,32 @@ export function TripResults() {
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="text-lg font-bold">
-                      {localeAttribute(trip, "title")}
+                      {searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
                     </h3>
                     <Link
                       href={`/destinations/${trip.destinationSlug}`}
                       className="mt-1 flex items-center text-sm text-muted-foreground hover:text-primary"
                     >
                       <MapPin className="mr-1 h-4 w-4" />
-                      {localeAttribute(trip, "location")}
+                      {searchDisplayName(locale, { en: trip.locationEn, ru: trip.locationRu, de: trip.locationDe, tr: trip.locationTr })}
                     </Link>
                   </div>
                   <div className="text-right">
-                    <TripPrice
-                      currency={locale === "en" ? "€" : "$"}
-                      salePrice={locale === "en" ? trip.englishPrice : trip.price}
-                      originalPrice={locale === "en" ? null : trip.originalPrice}
+                    <TripCardPrice trip={trip} locale={locale}
+                      currency={locale === "en" || locale === "de" ? "€" : "$"}
+                      salePrice={
+                        locale === "en" || locale === "de"
+                          ? trip.englishPrice
+                          : trip.price
+                      }
+                      originalPrice={
+                        locale === "en" || locale === "de"
+                          ? null
+                          : trip.originalPrice
+                      }
+                      perPersonLabel={t("tripCardPricePerPerson")}
                       align="end"
                     />
-                    <div className="text-xs text-muted-foreground">
-                      {t("tripCardPricePerPerson")}
-                    </div>
                   </div>
                 </div>
 

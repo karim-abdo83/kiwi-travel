@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { adminProcedure, createTRPCRouter, publicProcedure } from "../trpc";
 import { country, destination, trip } from "@/server/db/schema";
-import { asc, count, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { destinationFormSchema } from "@/validators/destination-schema";
+import { destinationHasTours } from "@/server/api/tour-search-conditions";
 
 export const destinationRouter = createTRPCRouter({
   // slugMigration: adminProcedure.mutation(async ({ ctx }) => {
@@ -85,15 +86,18 @@ export const destinationRouter = createTRPCRouter({
         isFeaturedOnly: z.boolean().nullish(),
         limit: z.number().int().nullish(),
         minAsLimit: z.boolean().nullish(),
+        format: z.enum(["group", "private-vip"]).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const eligible = input.format ? await ctx.db.select({ id: destination.id })
+        .from(destination).where(destinationHasTours(input.format)) : undefined;
       const data = await ctx.db.query.destination.findMany({
-        where: input.isFeaturedOnly
-          ? ({ isFeatured }, { eq }) => eq(isFeatured, true)
+        where: and(input.isFeaturedOnly
+          ? eq(destination.isFeatured, true)
           : input.isPopularOnly
-            ? ({ isPopular }, { eq }) => eq(isPopular, true)
-            : undefined,
+            ? eq(destination.isPopular, true)
+            : undefined, eligible ? inArray(destination.id, eligible.map(({ id }) => id)) : undefined),
         orderBy: input.limit ? sql`random()` : undefined,
         limit: input.limit ?? undefined,
       });
@@ -126,9 +130,11 @@ export const destinationRouter = createTRPCRouter({
           locationEn: destination.nameEn,
           locationRu: destination.nameRu,
           locationTr: destination.nameTr,
+          locationDe: destination.nameDe,
           countryEn: country.nameEn,
           countryRu: country.nameRu,
           countryTr: country.nameTr,
+          countryDe: country.nameDe,
           image: destination.imageUrl,
           tripsCount: count(trip.id),
         })
@@ -141,9 +147,11 @@ export const destinationRouter = createTRPCRouter({
                 ilike(destination.nameEn, `%${input}%`),
                 ilike(destination.nameRu, `%${input}%`),
                 ilike(destination.nameTr, `%${input}%`),
+                ilike(destination.nameDe, `%${input}%`),
                 ilike(country.nameEn, `%${input}%`),
                 ilike(country.nameRu, `%${input}%`),
                 ilike(country.nameTr, `%${input}%`),
+                ilike(country.nameDe, `%${input}%`),
               )
             : undefined,
         )
@@ -153,10 +161,12 @@ export const destinationRouter = createTRPCRouter({
           destination.nameEn,
           destination.nameRu,
           destination.nameTr,
+          destination.nameDe,
           destination.imageUrl,
           country.nameEn,
           country.nameRu,
           country.nameTr,
+          country.nameDe,
         )
         .then((res) =>
           res.map((item) => ({
@@ -165,6 +175,7 @@ export const destinationRouter = createTRPCRouter({
             locationEn: item.locationEn,
             locationRu: item.locationRu,
             locationTr: item.locationTr,
+            locationDe: item.locationDe,
             image: item.image,
             tripsCount: item.tripsCount,
           })),

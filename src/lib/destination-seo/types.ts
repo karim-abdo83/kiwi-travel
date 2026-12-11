@@ -1,4 +1,4 @@
-export type SeoLocale = "en" | "ru" | "tr";
+export type SeoLocale = "en" | "ru" | "tr" | "de";
 
 /** One value per locale. A missing locale means "no custom content yet": the page falls back to its generic template. */
 export type Localized<T> = Partial<Record<SeoLocale, T>>;

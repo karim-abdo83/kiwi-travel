@@ -1,4 +1,4 @@
-import { TripPrice } from "@/components/trip-price";
+import { TripCardPrice } from "@/components/trip-card-price";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Link } from "@/i18n/routing";
@@ -65,7 +65,7 @@ export function CleanExcursionCards({
                   {trip.displayTitle}
                 </h3>
                 <div className="mt-4 flex items-center justify-between gap-3">
-                  <TripPrice
+                  <TripCardPrice trip={trip} locale="en"
                     currency="€"
                     salePrice={
                       (trip.englishAdultTripPriceInCents ??
