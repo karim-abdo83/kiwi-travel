@@ -1,6 +1,7 @@
 import { env } from "./src/env.js";
 import createNextIntlPlugin from "next-intl/plugin";
 import path from "path";
+import { buildRedirects } from "./src/lib/seo/slug-redirects.js";
 
 const withNextIntl = createNextIntlPlugin();
 
@@ -46,6 +47,11 @@ const config = {
     ],
   },
   
+  // 301: Egypt trip slugs with typos and removed locales (see src/lib/seo/slug-redirects.js)
+  async redirects() {
+    return buildRedirects();
+  },
+
   async headers() {
     return [
       {
