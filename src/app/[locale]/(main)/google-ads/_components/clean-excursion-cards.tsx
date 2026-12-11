@@ -1,3 +1,4 @@
+import { TripCardInfo } from "@/components/trip-card-info";
 import { TripCardPrice } from "@/components/trip-card-price";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -57,14 +58,15 @@ export function CleanExcursionCards({
                   className="object-cover"
                 />
               </CardHeader>
-              <CardContent className="flex flex-1 flex-col p-4">
+              <CardContent className="flex flex-1 flex-col p-3">
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
                   {originLabel}
                 </p>
-                <h3 className="text-base font-semibold [overflow-wrap:anywhere]">
+                <h3 className="text-center text-base font-semibold leading-snug [overflow-wrap:anywhere]">
                   {trip.displayTitle}
                 </h3>
-                <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-4">
+                <TripCardInfo trip={trip} />
+                <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
                   <TripCardPrice trip={trip} locale="en"
                     currency="€"
                     salePrice={

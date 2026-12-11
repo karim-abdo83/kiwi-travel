@@ -3,6 +3,7 @@ import { groupCardPrice, groupPackageForLocale } from "@/lib/group-card-price";
 import { germanTripPage } from "@/lib/seo/german-content";
 import { AssetGallery } from "@/components/asset-gallery";
 import { TripCardBadge } from "@/components/trip-card-badge";
+import { TripCardInfo } from "@/components/trip-card-info";
 import { TripCardPrice } from "@/components/trip-card-price";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -250,14 +251,6 @@ export default async function TripDetailsPage({
       ),
     },
   };
-  const getLocaleDuration = (duration: string) => {
-    return duration
-      .replaceAll("days", t_TimeUnits("days"))
-      .replaceAll("hours", t_TimeUnits("hours"))
-      .replaceAll("day", t_TimeUnits("day"))
-      .replaceAll("hour", t_TimeUnits("hour"));
-  };
-
   const baseUrl = (env.NEXT_PUBLIC_APP_URL || "https://karimtor.com").replace(
     /\/$/,
     "",
@@ -724,15 +717,12 @@ export default async function TripDetailsPage({
                     blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
                   />
                 </CardHeader>
-                <CardContent className="flex flex-1 flex-col p-4">
-                  <h3 className="text-xl font-semibold [overflow-wrap:anywhere]">
+                <CardContent className="flex flex-1 flex-col p-3">
+                  <h3 className="text-center text-xl font-semibold leading-snug [overflow-wrap:anywhere]">
                     {localeAttribute(trip, "title")}
                   </h3>
-                  <p className="mt-1 flex items-center gap-1 text-sm text-gray-500">
-                    <Clock className="size-4" />
-                    {getLocaleDuration(trip.duration)}
-                  </p>
-                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-4">
+                  <TripCardInfo trip={trip} />
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
                     <TripCardPrice trip={trip} locale={locale}
                       currency={locale === "en" || locale === "de" ? "€" : "$"}
                       salePrice={localizedAdultPriceInCents / 100}

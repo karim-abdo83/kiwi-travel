@@ -1,3 +1,5 @@
+import { TripCardBadge } from "@/components/trip-card-badge";
+import { TripCardInfo } from "@/components/trip-card-info";
 import { groupCardPrice, groupCardPriceLabel } from "@/lib/group-card-price";
 import { Link } from "@/i18n/routing";
 import { privateTourLabels, quoteLabel } from "@/lib/private-tours";
@@ -19,11 +21,15 @@ export function PrivateTourCards({ tours, locale }: { tours: PrivateTour[]; loca
             key={tour.id}
             href={`/trips/${tour.slug}`}
           >
-            <Image src={tour.image || PLACEHOLDER_IMAGE} alt="" width={480} height={270} className="h-48 w-full shrink-0 object-cover" />
-            <div className="flex flex-1 flex-col gap-2 p-4">
-              <h3 className="font-semibold [overflow-wrap:anywhere]">{tour.title}</h3>
-              <p>{tour.city}</p>
-              <div className="mt-auto space-y-2 pt-2">
+            <div className="relative h-48 shrink-0">
+              <TripCardBadge badge={tour.badge} />
+              <Image src={tour.image || PLACEHOLDER_IMAGE} alt="" width={480} height={270} className="h-full w-full object-cover" />
+            </div>
+            <div className="flex flex-1 flex-col p-3">
+              <h3 className="text-center font-semibold leading-snug [overflow-wrap:anywhere]">{tour.title}</h3>
+              <p className="mt-1 text-center text-sm text-muted-foreground">{tour.city}</p>
+              <TripCardInfo trip={tour} />
+              <div className="mt-auto space-y-1 pt-3">
                 {price?.kind === "price" && <p className="font-semibold text-primary">{groupCardPriceLabel(price, locale)}</p>}
                 <p className="font-medium text-primary">{tour.manualQuote || price?.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</p>
               </div>

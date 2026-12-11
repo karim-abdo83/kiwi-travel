@@ -9,18 +9,16 @@ import {
 } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
+import { TripCardInfo } from "@/components/trip-card-info";
 import { TripCardPrice } from "@/components/trip-card-price";
 import { PLACEHOLDER_IMAGE, TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { Link } from "@/i18n/routing";
 import { searchDisplayName } from "@/lib/tour-search";
-import { formatRating } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import {
-  Calendar,
   ChevronLeft,
   ChevronRight,
   MapPin,
-  Star,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
@@ -29,7 +27,6 @@ import { SearchContext } from "./search-provider";
 
 export function TripResults() {
   const t = useTranslations("TripsPage");
-  const t_TimeUnits = useTranslations("General.timeUnits");
 
   const { searchValue, isExtraFiltersOpen } = use(SearchContext);
   const [pageIndex, setPageIndex] = useState(0);
@@ -90,14 +87,6 @@ export function TripResults() {
     totalCount: data.totalCount,
   });
 
-  const getDuration = (duration: string) => {
-    return duration
-      .replaceAll("days", t_TimeUnits("days"))
-      .replaceAll("hours", t_TimeUnits("hours"))
-      .replaceAll("day", t_TimeUnits("day"))
-      .replaceAll("hour", t_TimeUnits("hour"));
-  };
-
   return (
     <div className="col-span-2">
       <div className="mb-6 flex items-center justify-between">
@@ -126,8 +115,8 @@ export function TripResults() {
                 className="object-cover"
               />
             </div>
-            <CardContent className="p-4">
-              <h3 className="text-lg font-bold [overflow-wrap:anywhere]">
+            <CardContent className="p-3">
+              <h3 className="text-center text-lg font-bold leading-snug [overflow-wrap:anywhere]">
                 <Link
                   href={`/trips/${trip.slug}`}
                   className="after:absolute after:inset-0 after:content-['']"
@@ -137,26 +126,15 @@ export function TripResults() {
               </h3>
               <Link
                 href={`/destinations/${trip.destinationSlug}`}
-                className="relative z-10 mt-1 flex w-fit max-w-full items-center text-sm text-muted-foreground hover:text-primary"
+                className="relative z-10 mx-auto mt-1 flex w-fit max-w-full items-center text-sm text-muted-foreground hover:text-primary"
               >
                 <MapPin className="mr-1 h-4 w-4 shrink-0" />
                 {searchDisplayName(locale, { en: trip.locationEn, ru: trip.locationRu, de: trip.locationDe, tr: trip.locationTr })}
               </Link>
 
-              <div className="mt-4 flex items-center justify-between text-sm">
-                <div className="flex items-center">
-                  <Calendar className="mr-1 h-4 w-4" />
-                  {getDuration(trip.duration)}
-                </div>
-                {trip.reviewsCount !== 0 && (
-                  <div className="flex items-center">
-                    <Star className="mr-1 h-4 w-4 text-yellow-500" />
-                    {formatRating(trip.reviewsValue)} ({trip.reviewsCount})
-                  </div>
-                )}
-              </div>
+              <TripCardInfo trip={trip} />
             </CardContent>
-            <CardFooter className="mt-auto flex-col items-stretch gap-3 p-4 pt-0">
+            <CardFooter className="mt-auto flex-col items-stretch gap-2 p-3 pt-0">
               <div className="text-right">
                 <TripCardPrice trip={trip} locale={locale}
                   currency={locale === "en" || locale === "de" ? "€" : "$"}

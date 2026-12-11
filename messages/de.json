@@ -1,4 +1,10 @@
 {
+  "TourCard": {
+    "availableDays": "Verfügbare Tage",
+    "everyDay": "Täglich",
+    "duration": "Dauer",
+    "reviewCount": "{count, plural, one {# Bewertung} other {# Bewertungen}}"
+  },
   "HomePage": {
     "weProvide": {
       "sectionTitle": "Unsere Leistungen",

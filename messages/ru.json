@@ -1,4 +1,10 @@
 {
+  "TourCard": {
+    "availableDays": "Дни проведения",
+    "everyDay": "Ежедневно",
+    "duration": "Продолжительность",
+    "reviewCount": "{count, plural, one {# отзыв} few {# отзыва} many {# отзывов} other {# отзыва}}"
+  },
   "HomePage": {
     "weProvide": {
       "sectionTitle": "Наши услуги",

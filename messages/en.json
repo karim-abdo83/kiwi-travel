@@ -1,4 +1,10 @@
 {
+  "TourCard": {
+    "availableDays": "Available Days",
+    "everyDay": "Every day",
+    "duration": "Duration",
+    "reviewCount": "{count, plural, one {# review} other {# reviews}}"
+  },
   "HomePage": {
     "weProvide": {
       "sectionTitle": "What we serve",

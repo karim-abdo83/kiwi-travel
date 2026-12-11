@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TripCardBadge } from "@/components/trip-card-badge";
+import { TripCardInfo } from "@/components/trip-card-info";
 import { TripCardPrice } from "@/components/trip-card-price";
 import {
   Select,
@@ -14,12 +15,11 @@ import {
 import { Link } from "@/i18n/routing";
 import {
   cn,
-  formatRating,
   localeAttributeFactory,
   mainImage,
 } from "@/lib/utils";
 import type { RouterOutputs } from "@/trpc/react";
-import { CalendarCheck, Clock, Star } from "lucide-react";
+import { CalendarCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useMemo, useState } from "react";
@@ -47,7 +47,6 @@ export function DestinationTrips({
   lastTripTypes,
 }: DestinationTripsProps) {
   const t = useTranslations("DestinationTripsPage");
-  const tTimeUnits = useTranslations("General.timeUnits");
   const localeAttribute = localeAttributeFactory(locale);
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
   const [sortOption, setSortOption] = useState<SortOption>("recommended");
@@ -125,13 +124,6 @@ export function DestinationTrips({
       }
     });
   }, [selectedTypeId, sortOption, trips, priority, offSlugs]);
-
-  const getLocaleDuration = (duration: string) =>
-    duration
-      .replaceAll("days", tTimeUnits("days"))
-      .replaceAll("day", tTimeUnits("day"))
-      .replaceAll("hours", tTimeUnits("hours"))
-      .replaceAll("hour", tTimeUnits("hour"));
 
   if (trips.length === 0) {
     return <p className="text-gray-500">{t("noTripsAvailable")}</p>;
@@ -221,29 +213,14 @@ export function DestinationTrips({
                     className="object-cover"
                   />
                 </CardHeader>
-                <CardContent className="flex flex-1 flex-col p-4">
+                <CardContent className="flex flex-1 flex-col p-3">
                   <h3
-                    className="text-base font-semibold leading-6 [overflow-wrap:anywhere]"
+                    className="text-center text-base font-semibold leading-5 [overflow-wrap:anywhere]"
                     title={localeAttribute(trip, "title")}
                   >
                     {localeAttribute(trip, "title")}
                   </h3>
-                  <p className="mt-1 flex items-center gap-1 text-sm text-gray-500">
-                    <Clock className="size-4" />
-                    {getLocaleDuration(trip.duration)}
-                  </p>
-                  {trip.reviewsCount > 0 && (
-                    <p className="mt-2 flex items-center gap-1 text-sm text-gray-600">
-                      <Star className="size-4 fill-yellow-400 text-yellow-400" />
-                      <span>
-                        {formatRating(trip.reviewsValue)} (
-                        {t("reviewCount", {
-                          count: trip.reviewsCount,
-                        })}
-                        )
-                      </span>
-                    </p>
-                  )}
+                  <TripCardInfo trip={trip} />
                   <p
                     className="mt-2 flex w-fit cursor-help items-center gap-1 text-sm font-medium text-green-700"
                     title={t("usp3Text")}
@@ -251,7 +228,7 @@ export function DestinationTrips({
                     <CalendarCheck className="size-4" aria-hidden="true" />
                     {t("usp3Title")}
                   </p>
-                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-4">
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
                     <TripCardPrice trip={trip} locale={locale}
                       currency={locale === "en" || locale === "de" ? "€" : "$"}
                       salePrice={

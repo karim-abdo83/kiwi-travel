@@ -20,9 +20,10 @@ import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { Link } from "@/i18n/routing";
 import { api } from "@/trpc/react";
-import { formatRating, localeAttributeFactory } from "@/lib/utils";
+import { localeAttributeFactory } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
+import { TripCardInfo } from "@/components/trip-card-info";
 import { TripCardPrice } from "@/components/trip-card-price";
 
 export default function FeaturedTrips() {
@@ -72,7 +73,7 @@ export default function FeaturedTrips() {
                       <CardHeader className="p-0">
                         <Skeleton className="h-48 w-full object-cover" />
                       </CardHeader>
-                      <CardContent className="p-4">
+                      <CardContent className="p-3">
                         <Skeleton
                           className="select-none font-semibold leading-none tracking-tight text-transparent"
                           aria-hidden="true"
@@ -89,7 +90,7 @@ export default function FeaturedTrips() {
                           </Skeleton>
                         </div>
                       </CardContent>
-                      <CardFooter className="mt-auto flex flex-wrap items-end justify-between gap-2 p-4 pt-0">
+                      <CardFooter className="mt-auto flex flex-wrap items-end justify-between gap-2 p-3 pt-0">
                         <Skeleton
                           className="select-none text-lg font-bold text-transparent"
                           aria-hidden="true"
@@ -131,22 +132,13 @@ export default function FeaturedTrips() {
                           blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
                         />
                       </CardHeader>
-                      <CardContent className="p-4">
-                        <CardTitle className="leading-snug [overflow-wrap:anywhere]">
+                      <CardContent className="p-3">
+                        <CardTitle className="text-center leading-snug [overflow-wrap:anywhere]">
                           {localeAttribute(trip, "title")}
                         </CardTitle>
-                        {trip.reviewsValue !== 0 ? (
-                          <div className="mt-2 flex items-center">
-                            <Star className="h-5 w-5 fill-current text-yellow-400" />
-                            <span className="ml-1 text-sm">
-                              {formatRating(trip.reviewsValue)}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="mt-2 block h-5" aria-hidden="true" />
-                        )}
+                        <TripCardInfo trip={trip} />
                       </CardContent>
-                      <CardFooter className="mt-auto flex flex-wrap items-end justify-between gap-2 p-4 pt-0">
+                      <CardFooter className="mt-auto flex flex-wrap items-end justify-between gap-2 p-3 pt-0">
                         <TripCardPrice trip={trip} locale={locale}
                           currency={
                             locale === "en" || locale === "de" ? "€" : "$"

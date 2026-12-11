@@ -17,6 +17,7 @@ import {
 import {
   country,
   destination,
+  review,
   trip,
   tripPickupArea,
   tripToFeature,
@@ -30,6 +31,8 @@ import {
 } from "@/validators/trip-schema";
 import {
   and,
+  avg,
+  count,
   countDistinct,
   eq,
   gte,
@@ -411,6 +414,7 @@ export const tripRouter = createTRPCRouter({
           originalPriceInCents: trip.originalAdultTripPriceInCents,
           badge: trip.badge,
           duration: trip.duration,
+          availableDays: trip.availableDays,
           isFeatured: trip.isFeatured,
           countryEn: country.nameEn,
           countryRu: country.nameRu,
@@ -467,6 +471,7 @@ export const tripRouter = createTRPCRouter({
                   : Math.floor(item.originalPriceInCents / 100),
               badge: item.badge,
               duration: item.duration,
+              availableDays: item.availableDays,
               isFeatured: item.isFeatured,
               image: mainImage(item.assets),
               reviewsValue,
@@ -525,19 +530,35 @@ export const tripRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       if (!privateToursEnabled) return [];
       const { title, city, countryName } = privateTourListingColumns(input.locale);
-      return ctx.db
+      const rows = await ctx.db
         .select({ id: trip.id, slug: trip.slug, title, city, countryName,
           cityId: destination.id, countryId: country.id, assets: trip.assetsUrls,
-          duration: trip.duration, confirmation: trip.isConfirmationRequired,
+          duration: trip.duration, availableDays: trip.availableDays, confirmation: trip.isConfirmationRequired,
           adultTripPriceInCents: trip.adultTripPriceInCents,
           englishAdultTripPriceInCents: trip.englishAdultTripPriceInCents,
-          ...cardPricingColumns })
+          badge: trip.badge, ...cardPricingColumns })
         .from(trip)
         .innerJoin(destination, eq(trip.destinationId, destination.id))
         .innerJoin(country, eq(destination.countryId, country.id))
         .where(privateTourListingCondition(input.locale, input.featured))
-        .orderBy(countryName, city, trip.id)
-        .then((rows) => rows.map(({ assets, ...row }) => ({ ...row, image: mainImage(assets) })));
+        .orderBy(countryName, city, trip.id);
+      if (!rows.length) return [];
+
+      const ratings = await ctx.db
+        .select({
+          tripId: review.tripId,
+          reviewsValue: avg(review.ratingValue).mapWith(Number),
+          reviewsCount: count(),
+        })
+        .from(review)
+        .where(and(eq(review.isHiddenByAdmin, false), inArray(review.tripId, rows.map(({ id }) => id))))
+        .groupBy(review.tripId);
+      const ratingsById = new Map(ratings.map(({ tripId, ...rating }) => [tripId, rating]));
+      return rows.map(({ assets, ...row }) => ({
+        ...row,
+        image: mainImage(assets),
+        ...(ratingsById.get(row.id) ?? { reviewsValue: 0, reviewsCount: 0 }),
+      }));
     }),
   listFeatured: publicProcedure.query(
     async ({ ctx }) =>
@@ -555,6 +576,8 @@ export const tripRouter = createTRPCRouter({
             englishAdultTripPriceInCents: true,
             originalAdultTripPriceInCents: true,
             badge: true,
+            duration: true,
+            availableDays: true,
             assetsUrls: true,
           },
           with: {
@@ -596,6 +619,9 @@ export const tripRouter = createTRPCRouter({
                   ? null
                   : Math.floor(item.originalAdultTripPriceInCents / 100),
               badge: item.badge,
+              duration: item.duration,
+              availableDays: item.availableDays,
+              reviewsCount: item.reviews.length,
               image: mainImage(item.assetsUrls),
               reviewsValue: isNaN(_reviewsValue) ? 0 : _reviewsValue,
             };
@@ -635,6 +661,7 @@ export const tripRouter = createTRPCRouter({
                 descriptionRu: true,
                 descriptionDe: true,
                 duration: true,
+                availableDays: true,
                 adultTripPriceInCents: true,
                 englishAdultTripPriceInCents: true,
                 originalAdultTripPriceInCents: true,
@@ -771,22 +798,24 @@ export const tripRouter = createTRPCRouter({
       });
     },
   ),
-  similar: publicProcedure.input(z.number().int()).query(
-    async ({ ctx, input }) =>
-      await ctx.db.query.trip.findMany({
-        where: ({ destinationId }, { eq }) => eq(destinationId, input),
-        limit: 4,
-        orderBy: sql`random()`,
-        // columns: {
-        //   id: true,
-        //   titleEn: true,
-        //   titleRu: true,
-        //   adultTripPriceInCents: true,
-        //   assetsUrls: true,
-        //   duration: true,
-        //   descriptionEn: true,
-        //   descriptionRu: true,
-        // },
-      }),
-  ),
+  similar: publicProcedure.input(z.number().int()).query(async ({ ctx, input }) => {
+    const records = await ctx.db.query.trip.findMany({
+      where: ({ destinationId }, { eq }) => eq(destinationId, input),
+      limit: 4,
+      orderBy: sql`random()`,
+      with: {
+        reviews: {
+          where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),
+          columns: { ratingValue: true },
+        },
+      },
+    });
+    return records.map(({ reviews, ...record }) => ({
+      ...record,
+      reviewsCount: reviews.length,
+      reviewsValue: reviews.length
+        ? reviews.reduce((sum, review) => sum + review.ratingValue, 0) / reviews.length
+        : 0,
+    }));
+  }),
 });

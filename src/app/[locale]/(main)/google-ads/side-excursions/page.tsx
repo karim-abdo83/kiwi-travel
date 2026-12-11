@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { TripCardInfo } from "@/components/trip-card-info";
 import { TripCardPrice } from "@/components/trip-card-price";
 import { env } from "@/env";
 import { Link } from "@/i18n/routing";
@@ -114,11 +115,12 @@ export default async function SideExcursionsAdsPage({
                     className="object-cover"
                   />
                 </CardHeader>
-                <CardContent className="flex flex-1 flex-col p-4">
-                  <h3 className="text-base font-semibold [overflow-wrap:anywhere]">
+                <CardContent className="flex flex-1 flex-col p-3">
+                  <h3 className="text-center text-base font-semibold leading-snug [overflow-wrap:anywhere]">
                     {trip.titleEn}
                   </h3>
-                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-4">
+                  <TripCardInfo trip={trip} />
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
                     <TripCardPrice trip={trip} locale={locale}
                       currency="€"
                       salePrice={trip.adultTripPriceInCents / 100}
