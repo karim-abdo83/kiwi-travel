@@ -702,15 +702,15 @@ export default async function TripDetailsPage({
 
         {/* Similar Trips */}
         <p className="mt-16 text-2xl font-bold">{t("youMayLike")}</p>
-        <div className="!mb-24 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="!mb-24 grid auto-rows-fr grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {similarTrips.map((trip) => (
             <Link
               key={trip.slug}
               href={`/trips/${trip.slug}`}
-              className="block overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
+              className="block min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
             >
-              <Card id={`book-trip-outside-id-${trip.id}`} className="h-full">
-                <CardHeader className="relative h-48 w-full p-0">
+              <Card id={`book-trip-outside-id-${trip.id}`} className="flex h-full flex-col">
+                <CardHeader className="relative h-48 w-full shrink-0 p-0">
                   <TripCardBadge badge={trip.badge} />
                   <Image
                     src={mainImage(trip.assetsUrls)}
@@ -724,18 +724,15 @@ export default async function TripDetailsPage({
                     blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
                   />
                 </CardHeader>
-                <CardContent className="p-4">
-                  <h3 className="truncate text-xl font-semibold">
+                <CardContent className="flex flex-1 flex-col p-4">
+                  <h3 className="text-xl font-semibold [overflow-wrap:anywhere]">
                     {localeAttribute(trip, "title")}
                   </h3>
                   <p className="mt-1 flex items-center gap-1 text-sm text-gray-500">
                     <Clock className="size-4" />
                     {getLocaleDuration(trip.duration)}
                   </p>
-                  <p className="mt-2 line-clamp-2">
-                    {localeAttribute(trip, "description")}
-                  </p>
-                  <div className="mt-4 flex items-center justify-between">
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-4">
                     <TripCardPrice trip={trip} locale={locale}
                       currency={locale === "en" || locale === "de" ? "€" : "$"}
                       salePrice={localizedAdultPriceInCents / 100}

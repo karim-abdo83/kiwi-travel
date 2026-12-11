@@ -199,15 +199,15 @@ export function DestinationTrips({
       {visibleTrips.length === 0 ? (
         <p className="mb-12 text-gray-500">{t("noMatchingTrips")}</p>
       ) : (
-        <div className="mb-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-12 grid auto-rows-fr grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {visibleTrips.map((trip) => (
             <Link
               key={trip.slug}
               href={`/trips/${trip.slug}`}
-              className="block overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
+              className="block min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
             >
               <Card className="flex h-full flex-col">
-                <CardHeader className="relative h-48 w-full p-0">
+                <CardHeader className="relative h-48 w-full shrink-0 p-0">
                   <TripCardBadge badge={trip.badge} />
                   {offSet.has(trip.slug) && (
                     <span className="absolute right-3 top-3 z-10 rounded-md bg-gray-800/90 px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
@@ -223,7 +223,7 @@ export function DestinationTrips({
                 </CardHeader>
                 <CardContent className="flex flex-1 flex-col p-4">
                   <h3
-                    className="line-clamp-2 min-h-[3rem] break-words text-base font-semibold leading-6"
+                    className="text-base font-semibold leading-6 [overflow-wrap:anywhere]"
                     title={localeAttribute(trip, "title")}
                   >
                     {localeAttribute(trip, "title")}
@@ -251,10 +251,7 @@ export function DestinationTrips({
                     <CalendarCheck className="size-4" aria-hidden="true" />
                     {t("usp3Title")}
                   </p>
-                  <p className="mt-2 line-clamp-3 text-sm text-gray-700">
-                    {localeAttribute(trip, "description")}
-                  </p>
-                  <div className="mt-auto flex items-center justify-between pt-4">
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-4">
                     <TripCardPrice trip={trip} locale={locale}
                       currency={locale === "en" || locale === "de" ? "€" : "$"}
                       salePrice={

@@ -136,15 +136,15 @@ export default async function BelekExcursionsAdsPage({
           Tours available from Belek
         </h2>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid auto-rows-fr grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {trips.map((trip) => (
             <Link
               key={trip.slug}
               href={`/trips/${trip.slug}`}
-              className="block overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
+              className="block min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
             >
-              <Card className="h-full">
-                <CardHeader className="relative h-48 w-full p-0">
+              <Card className="flex h-full flex-col">
+                <CardHeader className="relative h-48 w-full shrink-0 p-0">
                   <Image
                     src={mainImage(trip.assetsUrls)}
                     alt={trip.title}
@@ -153,11 +153,11 @@ export default async function BelekExcursionsAdsPage({
                     className="object-cover"
                   />
                 </CardHeader>
-                <CardContent className="p-4">
-                  <h3 className="break-words text-base font-semibold">
+                <CardContent className="flex flex-1 flex-col p-4">
+                  <h3 className="text-base font-semibold [overflow-wrap:anywhere]">
                     {trip.title}
                   </h3>
-                  <div className="mt-4 flex items-center justify-between gap-3">
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-4">
                     <TripCardPrice trip={trip} locale={locale}
                       currency="€"
                       salePrice={trip.adultTripPriceInCents / 100}

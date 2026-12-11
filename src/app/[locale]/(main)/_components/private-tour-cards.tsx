@@ -10,19 +10,25 @@ export type PrivateTour = Awaited<ReturnType<typeof api.trip.listPrivateTours>>[
 export function PrivateTourCards({ tours, locale }: { tours: PrivateTour[]; locale: string }) {
   const labels = privateTourLabels(locale);
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {tours.map((tour) => {
         const price = groupCardPrice(tour, locale);
         return (
-        <Link className="overflow-hidden rounded-lg border bg-background" key={tour.id} href={`/trips/${tour.slug}`}>
-          <Image src={tour.image || PLACEHOLDER_IMAGE} alt="" width={480} height={270} className="h-44 w-full object-cover" />
-          <div className="space-y-2 p-4">
-            <h3 className="font-semibold">{tour.title}</h3>
-            <p>{tour.city}</p>
-            {price?.kind === "price" && <p className="font-semibold text-primary">{groupCardPriceLabel(price, locale)}</p>}
-            <p className="font-medium text-primary">{tour.manualQuote || price?.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</p>
-          </div>
-        </Link>
+          <Link
+            className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-background"
+            key={tour.id}
+            href={`/trips/${tour.slug}`}
+          >
+            <Image src={tour.image || PLACEHOLDER_IMAGE} alt="" width={480} height={270} className="h-48 w-full shrink-0 object-cover" />
+            <div className="flex flex-1 flex-col gap-2 p-4">
+              <h3 className="font-semibold [overflow-wrap:anywhere]">{tour.title}</h3>
+              <p>{tour.city}</p>
+              <div className="mt-auto space-y-2 pt-2">
+                {price?.kind === "price" && <p className="font-semibold text-primary">{groupCardPriceLabel(price, locale)}</p>}
+                <p className="font-medium text-primary">{tour.manualQuote || price?.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</p>
+              </div>
+            </div>
+          </Link>
         );
       })}
     </div>

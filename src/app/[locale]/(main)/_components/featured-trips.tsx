@@ -66,9 +66,9 @@ export default function FeaturedTrips() {
                 [1, 2, 3].map((item) => (
                   <CarouselItem
                     key={item}
-                    className="basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
+                    className="flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
                   >
-                    <Card className="overflow-hidden">
+                    <Card className="flex w-full flex-col overflow-hidden">
                       <CardHeader className="p-0">
                         <Skeleton className="h-48 w-full object-cover" />
                       </CardHeader>
@@ -89,7 +89,7 @@ export default function FeaturedTrips() {
                           </Skeleton>
                         </div>
                       </CardContent>
-                      <CardFooter className="flex items-center justify-between p-4 pt-0">
+                      <CardFooter className="mt-auto flex flex-wrap items-end justify-between gap-2 p-4 pt-0">
                         <Skeleton
                           className="select-none text-lg font-bold text-transparent"
                           aria-hidden="true"
@@ -109,14 +109,14 @@ export default function FeaturedTrips() {
               {featuredTrips?.map((trip) => (
                 <CarouselItem
                   key={trip.id}
-                  className="basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
+                  className="flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
                 >
-                  <Link href={`/trips/${trip.slug}`}>
+                  <Link href={`/trips/${trip.slug}`} className="flex w-full min-w-0">
                     <Card
                       id={`book-trip-outside-id-${trip.id}`}
-                      className="overflow-hidden"
+                      className="flex w-full flex-col overflow-hidden"
                     >
-                      <CardHeader className="relative p-0">
+                      <CardHeader className="relative shrink-0 p-0">
                         <TripCardBadge badge={trip.badge} />
                         <Image
                           src={trip.image}
@@ -132,7 +132,7 @@ export default function FeaturedTrips() {
                         />
                       </CardHeader>
                       <CardContent className="p-4">
-                        <CardTitle className="truncate">
+                        <CardTitle className="leading-snug [overflow-wrap:anywhere]">
                           {localeAttribute(trip, "title")}
                         </CardTitle>
                         {trip.reviewsValue !== 0 ? (
@@ -146,7 +146,7 @@ export default function FeaturedTrips() {
                           <div className="mt-2 block h-5" aria-hidden="true" />
                         )}
                       </CardContent>
-                      <CardFooter className="flex items-center justify-between p-4 pt-0">
+                      <CardFooter className="mt-auto flex flex-wrap items-end justify-between gap-2 p-4 pt-0">
                         <TripCardPrice trip={trip} locale={locale}
                           currency={
                             locale === "en" || locale === "de" ? "€" : "$"
