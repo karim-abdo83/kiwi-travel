@@ -1,3 +1,4 @@
+import { findTripSlugTransition } from "@/lib/seo/slug-redirects";
 import { pickupOptions } from "@/lib/pickup-pricing";
 import { germanTripCard } from "@/lib/seo/german-content";
 import { privateTourListingColumns, privateTourListingCondition } from "@/server/api/private-tour-listing";
@@ -739,9 +740,14 @@ export const tripRouter = createTRPCRouter({
       return record ? pickupOptions(record.destination, record.pickupAreas, input.locale) : [];
     }),
   viewBySlug: publicProcedure.input(z.string()).query(
-    async ({ ctx, input }) =>
-      await ctx.db.query.trip.findFirst({
-        where: ({ slug }, { eq }) => eq(slug, input),
+    async ({ ctx, input }) => {
+      const transition = findTripSlugTransition(input);
+      return ctx.db.query.trip.findFirst({
+        where: ({ id, slug }, { and, eq, inArray, or }) =>
+          transition
+            ? or(eq(slug, input), and(eq(id, transition.id), inArray(slug, [transition.oldSlug, transition.newSlug])))
+            : eq(slug, input),
+        orderBy: ({ slug }) => sql`(${slug} = ${input}) desc`,
         with: {
           tripTypes: {
             with: {
@@ -762,7 +768,8 @@ export const tripRouter = createTRPCRouter({
             where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),
           },
         },
-      }),
+      });
+    },
   ),
   similar: publicProcedure.input(z.number().int()).query(
     async ({ ctx, input }) =>

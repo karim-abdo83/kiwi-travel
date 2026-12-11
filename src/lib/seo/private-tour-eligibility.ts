@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { eq, sql } from "drizzle-orm";
-import { routing } from "@/i18n/routing";
+import { publicLocales } from "@/i18n/routing";
 import { privateToursEnabled } from "@/lib/private-tours";
 import { privateTourListingCondition } from "@/server/api/private-tour-listing";
 import { db } from "@/server/db";
@@ -23,7 +23,7 @@ export const privateTourCounts = cache(async () => {
 
 export async function privateTourIndexLocales() {
   const counts = await privateTourCounts();
-  return routing.locales.filter((locale) =>
+  return publicLocales.filter((locale) =>
     counts[locale] >= 3 && (locale !== "de" || germanStaticCopy("/private-tours")),
   );
 }

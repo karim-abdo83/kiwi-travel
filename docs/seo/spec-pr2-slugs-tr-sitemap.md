@@ -34,76 +34,50 @@ Work on the `SEO` branch, which is up to date with `main` on GitHub (it includes
 
 ---
 
-## Task 1: trip slug redirects
+## Safe production rollout
 
-Already implemented in `src/lib/seo/slug-redirects.js` and wired into `next.config.js`.
+1. Verify the table below against production again. Every ID must still own its old slug, and every new slug must be free. Record the existing deployment ID before promoting the compatibility build.
+2. Deploy this PR with `KIWI_ENABLE_TRIP_SLUG_REDIRECTS` unset. Record this deployment ID as the rollback target for subsequent steps. Verify the old and new spellings return 200 for each published tour across EN, RU and DE, with canonical and eligible hreflang URLs built from the stored old slug. Verify that Batumi and Phuket remain in the sitemap wherever eligible and that `/tr/dashboard` still requires authorization.
+3. Coordinate the 25 slug-only edits by ID with the SEO specialist. Keep IDs, availability and other fields intact. Once renamed, both spellings still resolve to the same record, and canonicals, hreflang and sitemap use the stored new slug. Recheck ID ownership, publication, links and SEO metadata before proceeding.
+4. Set `KIWI_ENABLE_TRIP_SLUG_REDIRECTS=true` for the production build and redeploy the same revision. Verify each published old slug returns one 301 to the new slug and then 200 in EN, RU and DE. Also check old Turkish and unprefixed URLs go directly to the English target, tracking query strings carry through, and the refreshed sitemap has canonical URLs only.
+5. If activation fails, promote the flag-off compatibility deployment recorded in step 2. Leave stored slugs in place, so clients that cached a 301 still reach the replacement. Do not use the pre-compatibility deployment after any rename.
 
-- `tripSlugRedirects`: map of 25 old slugs to new slugs (Egypt only). Each old slug has 12 or fewer Yandex impressions in 14 days.
-- Four slugs with real traffic are left out on purpose, listed in the file header (`jerusalem-from-sharm-elsheiakh`, `eden-island-day-trip-from-hurghad`, `mosess-mount-from-dahab`, `mosess-mount-from-sharm`). Do not add them.
-- `buildRedirects()` returns, for each old slug: the live-locale rule, one rule per removed locale that goes straight to the target locale and new slug, and the rule without a locale. Then the catch-all rules for removed locales (Task 2).
+### Verified tour IDs and slugs
 
-### What to do
+| ID | Old slug | New slug | Status |
+| --- | --- | --- | --- |
+| 167 | `cairo-by-bus-0verday-from-hurghada` | `cairo-by-bus-overday-from-hurghada` | Published |
+| 496 | `cairo-pyramids-grand-egyptian-museum-mini-group-hurghada-copy` | `cairo-pyramids-grand-egyptian-museum-mini-group-hurghada` | Published |
+| 498 | `hurghada-luxor-dendera-2-day-tour-copy` | `hurghada-luxor-dendera-2-day-tour` | Published |
+| 322 | `all-in-one-adventure-from-sharm-elsheiakh` | `all-in-one-adventure-from-sharm-el-sheikh` | Published |
+| 202 | `nationa-park-ras-mohamed-from-sharm` | `national-park-ras-mohamed-from-sharm` | Published |
+| 499 | `sharm-sea-rush-vip-speedboat-water-sports-copy` | `sharm-sea-rush-vip-speedboat-water-sports` | Published |
+| 368 | `jeep-safari-adventure-in-marsa-alam-` | `jeep-safari-adventure-in-marsa-alam` | Published |
+| 172 | `cairo-by-bus-0verday-from-marsa-alam` | `cairo-by-bus-overday-from-marsa-alam` | Published |
+| 297 | `cairo-day-tour-pyramids-sphainx-egyaptian-museum` | `cairo-day-tour-pyramids-sphinx-egyptian-museum` | Published |
+| 203 | `nationa-park-ras-mohamed-from-dahab` | `national-park-ras-mohamed-from-dahab` | Published |
+| 191 | `2-day-cairo--alexandria-tour-by-bus-from-dahab` | `2-day-cairo-alexandria-tour-by-bus-from-dahab` | Published |
+| 170 | `cairo-by-bus-0verday-from-safaga` | `cairo-by-bus-overday-from-safaga` | Published |
+| 400 | `-nemo-island-sea-trip-from-safaga` | `nemo-island-sea-trip-from-safaga` | Unpublished |
+| 328 | `eden-island-day-trip-from-sahl-hashish` | `eden-island-day-trip-from-sahl-hasheesh` | Published |
+| 338 | `all-in-one-excursion-from-sal-hasheesh` | `all-in-one-excursion-from-sahl-hasheesh` | Published |
+| 397 | `nemo-island-sea-trip-from-sal-hasheesh` | `nemo-island-sea-trip-from-sahl-hasheesh` | Unpublished |
+| 431 | `swimming-with-dolphins-in-hurghada-from-sah-hasheesh` | `swimming-with-dolphins-in-hurghada-from-sahl-hasheesh` | Published |
+| 188 | `luxordendara-day-trip-from-sahl-hasheesh` | `luxor-dendara-day-trip-from-sahl-hasheesh` | Published |
+| 171 | `cairo-by-bus-0verday-from-sahl-hasheesh` | `cairo-by-bus-overday-from-sahl-hasheesh` | Published |
+| 517 | `sahl-hasheesh-luxor-dendera-2-day-tour-copy` | `sahl-hasheesh-luxor-dendera-2-day-tour` | Published |
+| 422 | `family-safari-tour-from-makdi` | `family-safari-tour-from-makadi` | Published |
+| 168 | `cairo-by-bus-0verday-from-makadi` | `cairo-by-bus-overday-from-makadi` | Published |
+| 423 | `family-safari-tour-from-elgoun` | `family-safari-tour-from-elgouna` | Published |
+| 169 | `cairo-by-bus-0verday-from-elgouna` | `cairo-by-bus-overday-from-elgouna` | Published |
+| 518 | `el-gouna-luxor-dendera-2-day-tour-copy` | `el-gouna-luxor-dendera-2-day-tour` | Published |
 
-1. Open `src/i18n/routing.ts` after Task 2 and set `LIVE_LOCALES` in `slug-redirects.js` to exactly the same list. If `routing.locales` includes `de`, `LIVE_LOCALES` must be `["en", "ru", "de"]`.
-2. Do not change the slug map.
+## Routing and sitemap notes
 
-### Deploy order (for the PR description)
-
-The rules point to the new slugs. Right after this PR is deployed to production, Martin renames the 25 slugs in the dashboard. Until then the old URLs redirect to a 404. Before renaming the five `-copy` slugs, check in the dashboard that the target slug is not already taken by another trip.
-
----
-
-## Task 2: remove the Turkish locale (`/tr`)
-
-Karim will remove Turkish from the site. Pages under `/tr` are indexed, so the locale is removed with 301 redirects to `/en`, not left to return 404.
-
-### 2.1 Redirects
-
-Already covered by `REMOVED_LOCALES = { tr: "en" }` in `slug-redirects.js`: `/tr` → `/en` and `/tr/:path*` → `/en/:path*`, 301. Nothing to add.
-
-### 2.2 `src/i18n/routing.ts`
-
-Remove `"tr"` from `locales`. Keep every other locale as it is in `main`.
-
-### 2.3 `src/lib/seo/alternates.ts`
-
-`availableLocales()` returns `"tr"` when the Turkish field is filled. After 2.2 that no longer type-checks and would put `/tr` URLs back in hreflang and the sitemap.
-
-- Make it return only locales that are in `routing.locales`.
-- If `main` already changed this function for `de`, keep Karim's `de` logic and only take `tr` out.
-
-### 2.4 `isUntranslated` checks
-
-`src/app/[locale]/(main)/trips/[slug]/page.tsx` and `src/app/[locale]/(main)/destinations/[slug]/page.tsx` compute `isUntranslated = locale === "tr" && ...`. With `tr` gone it is always false. Leave the code as is, unless TypeScript errors; then simplify to the minimum that compiles without changing behaviour for the live locales.
-
-### 2.5 Language switcher
-
-`src/app/[locale]/(main)/_components/language-toggle.tsx`: remove the `Türkçe` item. If `main` builds the list from `routing.locales`, no change is needed.
-
-### 2.6 Leave alone
-
-- `messages/tr.json` (do not delete).
-- The Clerk `trTR` localization in `src/app/[locale]/providers.tsx`.
-- `"tr"` branches in components (`locale === "tr" ? ...`). They are dead code now. List them in the PR description for a later cleanup.
-- The `/tr/...` entries in `isAdminRoute`, `isBookingsRoute` and the middleware `matcher`.
-
----
-
-## Task 3: sitemap URLs that return 404
-
-The SE Ranking audit of 4 Dec 2026 lists these sitemap URLs as 404 in every locale:
-
-- `/{locale}/destinations/batumi-day-tours`
-- `/{locale}/destinations/phuket%20day%20tours` (slug with spaces)
-
-### What to do
-
-1. Find why each one 404s. Read the destination page (`destinations/[slug]/page.tsx`, `notFound()` at about line 70) and the query it uses, and compare with what `api.destination.list` returns to the sitemap. Write the cause in the PR description.
-2. In `src/app/sitemap.ts`, only include a destination when the page would render it: apply the same conditions the page applies (for example a published flag, or a country that exists), not just "exists in the table".
-3. In `src/app/sitemap.ts`, skip any trip or destination whose slug does not match `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`. Log nothing; just skip it.
-4. List in the PR description every record skipped by step 3, so Martin can fix the slug in the dashboard.
-
----
+- Public `/tr` URLs redirect permanently to English. Turkish dashboard routes remain protected by Clerk, and stored Turkish content remains available in the dashboard.
+- The sitemap checks normalized destination paths. Legacy database slugs for Batumi and Phuket resolve through `destinationHref` and remain eligible. German translation eligibility still applies.
+- The trip detail page uses the stored slug for canonical and hreflang tags. Both spellings resolve throughout the rollout, with a single canonical sitemap entry per eligible locale.
+- The 301-enabled build checks the configured database before emitting redirects. Every target must belong to its verified ID, and all old slugs must be vacant.
 
 ## Out of scope
 
@@ -134,7 +108,7 @@ Then check:
 - The language switcher shows no Turkish option.
 - `pnpm typecheck` passes.
 
-The new slugs return 404 until Martin renames them in the dashboard. That is expected.
+Both spellings must resolve before any database rename or 301 activation.
 
 ## PR description checklist
 

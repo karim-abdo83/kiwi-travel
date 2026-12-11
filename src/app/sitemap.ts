@@ -1,3 +1,4 @@
+import { findTripSlugTransition } from "@/lib/seo/slug-redirects";
 import { destinationHref } from "@/lib/destination-url";
 import { privateTourIndexLocales } from "@/lib/seo/private-tour-eligibility";
 import { MetadataRoute } from "next";
@@ -75,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let tripEntries: MetadataRoute.Sitemap = [];
   try {
     const trips = await api.trip.listStaticParams();
-    tripEntries = trips.filter((t) => VALID_SLUG.test(t.slug)).flatMap((t) =>
+    tripEntries = trips.filter((t) => (VALID_SLUG.test(t.slug) || findTripSlugTransition(t.slug)?.id === t.id)).flatMap((t) =>
       localizedEntries(
         `/trips/${t.slug}`,
         {
@@ -95,8 +96,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const destinations = await api.destination.list({});
     const eligible = await places;
-    const uniqueDestinations = [...new Map(destinations.map((d) => [d.slug, d])).values()]
-      .filter((d) => VALID_SLUG.test(d.slug));
+    const uniqueDestinations = [...new Map(destinations.map((d) => [destinationHref(d.slug), d])).values()]
+      .filter((d) => VALID_SLUG.test(destinationHref(d.slug).slice("/destinations/".length)));
     destinationEntries = uniqueDestinations.flatMap((d) =>
       localizedEntries(
         destinationHref(d.slug),

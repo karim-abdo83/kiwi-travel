@@ -121,11 +121,11 @@ export async function generateMetadata({
       absolute: title,
     },
     description: seoDescription,
-    ...localizedSeo(`/trips/${slug}`, locale, available, trip.isAvailable && germanTripPage(trip)),
+    ...localizedSeo(`/trips/${trip.slug}`, locale, available, trip.isAvailable && germanTripPage(trip)),
     openGraph: {
       title,
       description: seoDescription,
-      url: `/${locale}/trips/${slug}`,
+      url: `/${locale}/trips/${trip.slug}`,
       images: [
         {
           url: mainImage(trip.assetsUrls),

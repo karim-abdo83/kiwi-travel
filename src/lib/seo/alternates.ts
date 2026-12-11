@@ -1,7 +1,7 @@
 import { env } from "@/env";
-import { routing } from "@/i18n/routing";
+import { publicLocales, routing } from "@/i18n/routing";
 
-export type AppLocale = (typeof routing.locales)[number];
+export type AppLocale = (typeof publicLocales)[number];
 
 export const SITE_URL = (
   env.NEXT_PUBLIC_APP_URL || "https://karimtor.com"
@@ -18,26 +18,19 @@ export function localizedUrl(locale: string, path: string) {
 export function buildAlternates(
   path: string,
   locale: string,
-  available: readonly AppLocale[] = routing.locales,
+  available: readonly AppLocale[] = publicLocales,
 ) {
   const languages: Record<string, string> = {};
   for (const l of available) languages[l] = localizedUrl(l, path);
-  if (available.includes(routing.defaultLocale)) {
+  if (available.some((locale) => locale === routing.defaultLocale)) {
     languages["x-default"] = localizedUrl(routing.defaultLocale, path);
   }
   return { canonical: localizedUrl(locale, path), languages };
 }
 
-/**
- * Locales with content for an entity that has translated fields (German is added by withGermanLocale).
- * Only locales still in routing.locales are returned, so a removed locale (tr) never reaches hreflang or the sitemap.
- */
-export function availableLocales(
-  trValue: string | null | undefined,
-): AppLocale[] {
-  const candidates: string[] = ["en", "ru"];
-  if (trValue?.trim()) candidates.push("tr");
-  return routing.locales.filter((locale) => candidates.includes(locale));
+/** German is added only after its content eligibility check. Turkish remains dashboard-only. */
+export function availableLocales(_trValue: string | null | undefined): AppLocale[] {
+  return ["en", "ru"];
 }
 
 export function withGermanLocale(locales: readonly AppLocale[], german: boolean): AppLocale[] {
