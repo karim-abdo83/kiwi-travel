@@ -76,6 +76,8 @@ export const tripRouter = createTRPCRouter({
         slug: true,
         assetsUrls: true,
         titleEn: true,
+        titleRu: true,
+        titleDe: true,
         adultTripPriceInCents: true,
         isAvailable: true,
         isFeatured: true,

@@ -80,12 +80,12 @@ const config = {
   async headers() {
     const headers = [
       {
-        // Media lookups can be batched with other tRPC procedures.
-        source: "/api/trpc/:procedures([^/]*media(?:[.]|%2[eE])[^/]*)",
+        // Admin booking and media procedures may be included in tRPC batches.
+        source: "/api/trpc/:procedures([^/]*(?:media(?:[.]|%2[eE])|tripBooking(?:[.]|%2[eE])admin)[^/]*)",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },
       {
-        source: "/api/:path((?!trpc/[^/]*media(?:[.]|%2[eE])).*)",
+        source: "/api/:path((?!trpc/[^/]*(?:media(?:[.]|%2[eE])|tripBooking(?:[.]|%2[eE])admin)).*)",
         headers: [
           {
             key: "Cache-Control",

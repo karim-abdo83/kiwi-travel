@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesDashboardTour } from "@/lib/dashboard-tour-search";
 import { useState } from "react";
 import { Link } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
@@ -96,6 +97,7 @@ export function TripsList({ privateToursOnly = false }: { privateToursOnly?: boo
     // for search ability
     {
       accessorKey: "titleEn",
+      filterFn: (row, _columnId, value: string) => matchesDashboardTour(row.original, value),
     },
     {
       id: "destination",
@@ -217,7 +219,7 @@ export function TripsList({ privateToursOnly = false }: { privateToursOnly?: boo
           (trip) => !privateToursOnly || trip.serviceFormat === "private" || trip.isVip,
         )}
         searchColumn="titleEn"
-        searchPlaceholder="Search trips..."
+        searchPlaceholder="Search by title, slug or tour URL"
       />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

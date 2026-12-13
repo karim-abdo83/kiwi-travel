@@ -22,7 +22,7 @@ const handler = (req: NextRequest) =>
     router: appRouter,
     createContext: () => createContext(req),
     responseMeta: ({ paths }) =>
-      paths?.some((path) => path.startsWith("media."))
+      paths?.some((path) => path.startsWith("media.") || path.startsWith("tripBooking.admin"))
         ? { headers: { "Cache-Control": "private, no-store" } }
         : {},
     onError:
