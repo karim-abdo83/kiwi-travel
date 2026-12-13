@@ -80,7 +80,12 @@ const config = {
   async headers() {
     const headers = [
       {
-        source: "/api/:path*",
+        // Media lookups can be batched with other tRPC procedures.
+        source: "/api/trpc/:procedures([^/]*media(?:[.]|%2[eE])[^/]*)",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
+      {
+        source: "/api/:path((?!trpc/[^/]*media(?:[.]|%2[eE])).*)",
         headers: [
           {
             key: "Cache-Control",

@@ -1,3 +1,4 @@
+import { mediaRouter } from "./routers/media";
 import { createCallerFactory, createTRPCRouter } from "@/server/api/trpc";
 import { tripRouter } from "./routers/trip";
 import { destinationRouter } from "./routers/destination";
@@ -19,6 +20,7 @@ import { contactClickRouter } from "./routers/contact-click";
  */
 export const appRouter = createTRPCRouter({
   trip: tripRouter,
+  media: mediaRouter,
   destination: destinationRouter,
   tripFeature: tripFeatureRouter,
   country: countryRouter,

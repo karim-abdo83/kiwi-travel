@@ -1,3 +1,5 @@
+import { db } from "@/server/db";
+import { mediaAsset } from "@/server/db/schema";
 import { hasAdminAccess } from "@/lib/admin-auth";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { createUploadthing, type FileRouter } from "uploadthing/next";
@@ -34,7 +36,14 @@ export const ourFileRouter = {
   })
     // Set permissions and file types for this FileRoute
     .middleware(adminMiddleware)
-    .onUploadComplete(() => ({ message: "Success" })),
+    .onUploadComplete(async ({ file }) => {
+      if (file.type.startsWith("image/")) {
+        await db.insert(mediaAsset)
+          .values({ identity: `uploadthing:${file.key}`, url: `${file.url}?type=image`, filename: file.name })
+          .onConflictDoUpdate({ target: mediaAsset.identity, set: { filename: file.name } });
+      }
+      return { message: "Success" };
+    }),
   countryImageUploader: f({
     image: {
       maxFileCount: 1,
