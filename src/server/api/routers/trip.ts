@@ -7,7 +7,7 @@ import { TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { mainImage } from "@/lib/utils";
 import { getCountrySlug } from "@/lib/country-slug";
 import { privateToursEnabled } from "@/lib/private-tours";
-import { destinationHasTours, matchesPickupDestination, matchesTourSearch, tourSearchConditions } from "@/server/api/tour-search-conditions";
+import { destinationHasTours, matchesPickupDestination, matchesTourSearch, tourCategoryCondition, tourSearchConditions } from "@/server/api/tour-search-conditions";
 import { filteredTourSearchFormat, parseTourSearch, tourSearchLocationHref } from "@/lib/tour-search";
 import {
   adminProcedure,
@@ -38,6 +38,8 @@ import {
   gte,
   inArray,
   lte,
+  ne,
+  not,
   or,
   sql,
 } from "drizzle-orm";
@@ -800,11 +802,42 @@ export const tripRouter = createTRPCRouter({
       });
     },
   ),
-  similar: publicProcedure.input(z.number().int()).query(async ({ ctx, input }) => {
+  similar: publicProcedure.input(z.object({
+    tripId: z.number().int().positive(),
+    locale: z.string(),
+  })).query(async ({ ctx, input }) => {
+    const privateCategory = tourCategoryCondition("private-vip")!;
+    const groupCategory = tourCategoryCondition("group")!;
+    const [parent] = await ctx.db.select({
+      destinationId: trip.destinationId,
+      slug: trip.slug,
+      isPrivate: sql<boolean>`coalesce(${privateCategory}, false)`,
+      isGroup: sql<boolean>`coalesce(${groupCategory}, false)`,
+    }).from(trip).where(eq(trip.id, input.tripId));
+    if (!parent || (!parent.isPrivate && !parent.isGroup)) return [];
+
+    // VIP takes precedence on cards when a tour belongs to both categories.
+    const category = parent.isPrivate
+      ? privateCategory
+      : and(groupCategory, not(sql`coalesce(${privateCategory}, false)`));
+    const candidates = await ctx.db.select({
+      id: trip.id,
+      slug: trip.slug,
+      titleDe: trip.titleDe,
+      descriptionEn: trip.descriptionEn,
+      descriptionDe: trip.descriptionDe,
+    }).from(trip).where(and(
+      category,
+      eq(trip.destinationId, parent.destinationId),
+      ne(trip.slug, parent.slug),
+      eq(trip.isAvailable, true),
+      sql`trim(${input.locale === "ru" ? trip.titleRu : input.locale === "de" ? trip.titleDe : trip.titleEn}) <> ''`,
+    )).orderBy(sql`random()`);
+    const eligible = candidates.filter((record) => input.locale !== "de" || germanTripCard(record));
+    const ids = [...new Map(eligible.map(({ slug, id }) => [slug, id])).values()].slice(0, 4);
+    if (!ids.length) return [];
     const records = await ctx.db.query.trip.findMany({
-      where: ({ destinationId }, { eq }) => eq(destinationId, input),
-      limit: 4,
-      orderBy: sql`random()`,
+      where: inArray(trip.id, ids),
       with: {
         reviews: {
           where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),
