@@ -121,7 +121,7 @@ export default async function BlogPage({
         Home
       </Link>
 
-      <article className="prose mx-auto dark:prose-invert lg:prose-xl">
+      <article data-protected-copy className="prose mx-auto dark:prose-invert lg:prose-xl">
         {/* TITLE */}
         <h1 className="mb-6 text-4xl font-extrabold text-gray-900 dark:text-white md:text-5xl">
           {t(`${slug}.title`)}

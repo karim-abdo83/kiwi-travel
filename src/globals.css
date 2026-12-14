@@ -67,3 +67,26 @@
 .rich-text-editor-cotent ul {
   list-style: disc;
 }
+/* Keep editorial content in the document and protect only ordinary selection. */
+[data-protected-copy] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-protected-copy] :is(a, button, input, textarea, select, [contenteditable], [data-allow-copy]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+[data-protected-copy] img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+body:has([data-public-content-protection]) main img,
+body:has([data-public-content-protection]) .yarl__slide_image {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}

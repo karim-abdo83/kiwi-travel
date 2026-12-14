@@ -342,7 +342,7 @@ export default async function TripDetailsPage({
                   {localeAttribute(trip.destination, "name")}
                 </span>
               </div>
-              <div className="mt-4 text-muted-foreground">
+              <div data-protected-copy className="mt-4 text-muted-foreground">
                 {localeAttribute(trip, "description")}
               </div>
             </div>
@@ -556,6 +556,7 @@ export default async function TripDetailsPage({
               <TabsContent value="description" className="mt-6 space-y-4">
                 <p className="text-xl font-semibold">{t("tabs.description")}</p>
                 <div
+                  data-protected-copy
                   className="rich-text-editor-cotent prose"
                   dangerouslySetInnerHTML={{
                     __html: localeAttribute(trip, "longDescription"),
