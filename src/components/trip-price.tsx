@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 
 interface TripPriceProps {
   salePrice: number;
+  saleLabel?: string;
   originalPrice?: number | null;
   currency: string;
   className?: string;
@@ -13,6 +14,7 @@ const formatPrice = (price: number) =>
 
 export function TripPrice({
   salePrice,
+  saleLabel,
   originalPrice,
   currency,
   className,
@@ -26,8 +28,7 @@ export function TripPrice({
   if (!hasDiscount) {
     return (
       <span className={cn("text-lg font-bold", className)}>
-        {currency}
-        {formatPrice(salePrice)}
+        {saleLabel ?? `${currency}${formatPrice(salePrice)}`}
       </span>
     );
   }
@@ -49,8 +50,7 @@ export function TripPrice({
         {formatPrice(originalPrice)}
       </span>
       <span className="text-lg font-bold text-orange-500">
-        {currency}
-        {formatPrice(salePrice)}
+        {saleLabel ?? `${currency}${formatPrice(salePrice)}`}
       </span>
       <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
         -{discountPercentage}%

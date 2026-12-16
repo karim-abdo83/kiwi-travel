@@ -14,14 +14,13 @@ export function TripCardPrice({
     return <span className="text-lg font-bold text-black dark:text-white">{quoteLabel(locale)}</span>;
   }
 
-  if (group?.kind === "price") {
-    // The stored original is an adult price, with no separate group reference price.
-    return <span className="text-lg font-bold text-black dark:text-white">{groupCardPriceLabel(group, locale)}</span>;
-  }
-
-  const eur = (locale === "en" || locale === "de") && trip.englishAdultTripPriceInCents !== null;
-  const cents = eur ? trip.englishAdultTripPriceInCents! : trip.adultTripPriceInCents;
-  const original = locale === "en" || locale === "de" ? null : trip.originalAdultTripPriceInCents;
+  const eur = group?.currency === "EUR" ||
+    (!group && (locale === "en" || locale === "de") && trip.englishAdultTripPriceInCents !== null);
+  const cents = group?.cents ?? (eur ? trip.englishAdultTripPriceInCents! : trip.adultTripPriceInCents);
+  const original = trip.originalAdultTripPriceInCents;
+  const reference = cents > 0 && original !== null && Number.isSafeInteger(original) && original > cents
+    ? original / 100
+    : null;
 
   return (
     <>
@@ -29,9 +28,10 @@ export function TripCardPrice({
         className="text-black dark:text-white"
         currency={eur ? "€" : "$"}
         salePrice={cents / 100}
-        originalPrice={original === null ? null : original / 100}
+        originalPrice={reference}
+        saleLabel={group ? groupCardPriceLabel(group, locale) : undefined}
       />
-      {perPersonLabel && <div className="text-xs text-muted-foreground">{perPersonLabel}</div>}
+      {!group && perPersonLabel && <div className="text-xs text-muted-foreground">{perPersonLabel}</div>}
     </>
   );
 }
