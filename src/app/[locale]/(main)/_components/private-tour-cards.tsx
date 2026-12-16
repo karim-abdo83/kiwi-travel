@@ -1,6 +1,7 @@
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
-import { groupCardPrice, groupCardPriceLabel } from "@/lib/group-card-price";
+import { groupCardPrice } from "@/lib/group-card-price";
 import { Link } from "@/i18n/routing";
 import { privateTourLabels, quoteLabel } from "@/lib/private-tours";
 import { api } from "@/trpc/server";
@@ -12,12 +13,12 @@ export type PrivateTour = Awaited<ReturnType<typeof api.trip.listPrivateTours>>[
 export function PrivateTourCards({ tours, locale }: { tours: PrivateTour[]; locale: string }) {
   const labels = privateTourLabels(locale);
   return (
-    <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="public-tour-grid grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {tours.map((tour) => {
         const price = groupCardPrice(tour, locale);
         return (
           <Link
-            className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-background"
+            className="public-tour-card min-w-0 overflow-hidden rounded-xl border bg-card shadow"
             key={tour.id}
             href={`/trips/${tour.slug}`}
           >
@@ -25,15 +26,16 @@ export function PrivateTourCards({ tours, locale }: { tours: PrivateTour[]; loca
               <TripCardBadge badge={tour.badge} />
               <Image src={tour.image || PLACEHOLDER_IMAGE} alt="" width={480} height={270} className="h-full w-full object-cover" />
             </div>
-            <div className="flex flex-1 flex-col p-3">
-              <h3 className="text-center font-semibold leading-snug [overflow-wrap:anywhere]">{tour.title}</h3>
+            <div className="public-tour-body">
+              <h3 className="public-tour-title">{tour.title}</h3>
               <p className="mt-1 text-center text-sm text-muted-foreground">{tour.city}</p>
               <TripCardInfo trip={tour} />
-              <div className="mt-auto space-y-1 pt-3">
-                {price?.kind === "price" && <p className="font-semibold text-primary">{groupCardPriceLabel(price, locale)}</p>}
-                <p className="font-medium text-primary">{tour.manualQuote || price?.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</p>
-              </div>
             </div>
+            <PublicTourCardFooter
+              trip={tour}
+              locale={locale}
+              action={<span>{tour.manualQuote || price?.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</span>}
+            />
           </Link>
         );
       })}

@@ -10,7 +10,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
-import { TripCardPrice } from "@/components/trip-card-price";
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 import { PLACEHOLDER_IMAGE, TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { Link } from "@/i18n/routing";
 import { searchDisplayName } from "@/lib/tour-search";
@@ -94,12 +94,12 @@ export function TripResults() {
           {t("tripsFoundHeader", { count: data.totalCount })}
         </h2>
       </div>
-      <div className="grid auto-rows-fr grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2">
         {data.items.map((trip) => (
           <Card
             key={trip.id}
             id={`book-trip-outside-id-${trip.id}`}
-            className="relative flex min-w-0 flex-col overflow-hidden"
+            className="public-tour-card relative min-w-0 overflow-hidden"
           >
             {trip.isFeatured && !trip.badge && (
               <div className="absolute -left-10 top-10 z-10 w-48 -rotate-45 bg-red-500 py-[1px] text-center text-primary-foreground">
@@ -115,8 +115,8 @@ export function TripResults() {
                 className="object-cover"
               />
             </div>
-            <CardContent className="p-3">
-              <h3 className="text-center text-lg font-bold leading-snug [overflow-wrap:anywhere]">
+            <CardContent className="public-tour-body">
+              <h3 className="public-tour-title">
                 <Link
                   href={`/trips/${trip.slug}`}
                   className="after:absolute after:inset-0 after:content-['']"
@@ -134,28 +134,11 @@ export function TripResults() {
 
               <TripCardInfo trip={trip} />
             </CardContent>
-            <CardFooter className="mt-auto flex-col items-stretch gap-2 p-3 pt-0">
-              <div className="text-right">
-                <TripCardPrice trip={trip} locale={locale}
-                  currency={locale === "en" || locale === "de" ? "€" : "$"}
-                  salePrice={
-                    locale === "en" || locale === "de"
-                      ? trip.englishPrice
-                      : trip.price
-                  }
-                  originalPrice={
-                    locale === "en" || locale === "de"
-                      ? null
-                      : trip.originalPrice
-                  }
-                  perPersonLabel={t("tripCardPricePerPerson")}
-                  align="end"
-                />
-              </div>
-              <Button asChild className="relative z-10 w-full">
+            <PublicTourCardFooter trip={trip} locale={locale} perPersonLabel={t("tripCardPricePerPerson")}
+              action={<Button asChild className="relative z-10 w-full">
                 <Link href={`/trips/${trip.slug}`}>{t("viewDetailsButton")}</Link>
-              </Button>
-            </CardFooter>
+              </Button>}
+            />
           </Card>
         ))}
       </div>

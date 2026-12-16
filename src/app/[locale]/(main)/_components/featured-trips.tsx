@@ -24,7 +24,7 @@ import { localeAttributeFactory } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
-import { TripCardPrice } from "@/components/trip-card-price";
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 
 export default function FeaturedTrips() {
   const t = useTranslations("HomePage.featuredTrips");
@@ -62,12 +62,12 @@ export default function FeaturedTrips() {
             }}
             className="group relative w-full"
           >
-            <CarouselContent className="-ml-2 sm:-ml-4">
+            <CarouselContent className="public-tour-carousel -ml-2 sm:-ml-4">
               {isLoading &&
                 [1, 2, 3].map((item) => (
                   <CarouselItem
                     key={item}
-                    className="flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
+                    className="public-tour-slide flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
                   >
                     <Card className="flex w-full flex-col overflow-hidden">
                       <CardHeader className="p-0">
@@ -110,12 +110,12 @@ export default function FeaturedTrips() {
               {featuredTrips?.map((trip) => (
                 <CarouselItem
                   key={trip.id}
-                  className="flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
+                  className="public-tour-slide flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
                 >
-                  <Link href={`/trips/${trip.slug}`} className="flex w-full min-w-0">
+                  <Link href={`/trips/${trip.slug}`} className="public-tour-item w-full min-w-0">
                     <Card
                       id={`book-trip-outside-id-${trip.id}`}
-                      className="flex w-full flex-col overflow-hidden"
+                      className="public-tour-card w-full overflow-hidden"
                     >
                       <CardHeader className="relative shrink-0 p-0">
                         <TripCardBadge badge={trip.badge} />
@@ -132,30 +132,15 @@ export default function FeaturedTrips() {
                           blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
                         />
                       </CardHeader>
-                      <CardContent className="p-3">
-                        <CardTitle className="text-center leading-snug [overflow-wrap:anywhere]">
+                      <CardContent className="public-tour-body">
+                        <CardTitle className="public-tour-title">
                           {localeAttribute(trip, "title")}
                         </CardTitle>
                         <TripCardInfo trip={trip} />
                       </CardContent>
-                      <CardFooter className="mt-auto flex flex-wrap items-end justify-between gap-2 p-3 pt-0">
-                        <TripCardPrice trip={trip} locale={locale}
-                          currency={
-                            locale === "en" || locale === "de" ? "€" : "$"
-                          }
-                          salePrice={
-                            locale === "en" || locale === "de"
-                              ? trip.englishPrice
-                              : trip.price
-                          }
-                          originalPrice={
-                            locale === "en" || locale === "de"
-                              ? null
-                              : trip.originalPrice
-                          }
-                        />
-                        <Button size="sm">{t("buttonLabel")}</Button>
-                      </CardFooter>
+                      <PublicTourCardFooter trip={trip} locale={locale}
+                        action={<Button>{t("buttonLabel")}</Button>}
+                      />
                     </Card>
                   </Link>
                 </CarouselItem>

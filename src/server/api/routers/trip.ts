@@ -469,6 +469,7 @@ export const tripRouter = createTRPCRouter({
               englishPrice: Math.floor(
                 (item.englishPriceInCents ?? item.priceInCents) / 100,
               ),
+              originalAdultTripPriceInCents: item.originalPriceInCents,
               originalPrice:
                 item.originalPriceInCents === null
                   ? null
@@ -540,6 +541,7 @@ export const tripRouter = createTRPCRouter({
           duration: trip.duration, availableDays: trip.availableDays, confirmation: trip.isConfirmationRequired,
           adultTripPriceInCents: trip.adultTripPriceInCents,
           englishAdultTripPriceInCents: trip.englishAdultTripPriceInCents,
+          originalAdultTripPriceInCents: trip.originalAdultTripPriceInCents,
           badge: trip.badge, ...cardPricingColumns })
         .from(trip)
         .innerJoin(destination, eq(trip.destinationId, destination.id))
@@ -618,6 +620,7 @@ export const tripRouter = createTRPCRouter({
                 (item.englishAdultTripPriceInCents ??
                   item.adultTripPriceInCents) / 100,
               ),
+              originalAdultTripPriceInCents: item.originalAdultTripPriceInCents,
               originalPrice:
                 item.originalAdultTripPriceInCents === null
                   ? null

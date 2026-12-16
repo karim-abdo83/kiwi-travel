@@ -90,3 +90,80 @@ body:has([data-public-content-protection]) .yarl__slide_image {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
 }
+
+/* Cards share image, content, price and action tracks within each grid row. */
+.public-tour-item,
+.public-tour-card {
+  display: grid;
+  min-width: 0;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+.public-tour-card > :first-child:not([class*="-rotate-"]) {
+  height: 12rem;
+}
+
+.public-tour-body {
+  padding: .75rem;
+}
+
+.public-tour-title {
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.375;
+  overflow-wrap: anywhere;
+}
+
+.public-tour-card-footer {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: .5rem;
+  padding: 0 .75rem .75rem;
+}
+
+.public-tour-card-price {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.public-tour-card-action > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 2.5rem;
+  border-radius: calc(var(--radius) - 2px);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: .875rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.public-tour-carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+}
+
+.public-tour-carousel > .public-tour-slide {
+  display: grid;
+  grid-row: 1 / span 4;
+  grid-template-rows: subgrid;
+}
+
+@media (min-width: 640px) {
+  .public-tour-carousel { grid-auto-columns: 50%; }
+}
+
+@media (min-width: 1024px) {
+  .public-tour-carousel { grid-auto-columns: 33.333%; }
+}
+
+@media (min-width: 1280px) {
+  .public-tour-carousel { grid-auto-columns: 25%; }
+}

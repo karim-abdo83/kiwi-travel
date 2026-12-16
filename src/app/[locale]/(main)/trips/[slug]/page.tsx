@@ -4,7 +4,7 @@ import { germanTripPage } from "@/lib/seo/german-content";
 import { AssetGallery } from "@/components/asset-gallery";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
-import { TripCardPrice } from "@/components/trip-card-price";
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -697,14 +697,14 @@ export default async function TripDetailsPage({
         {similarTrips.length > 0 && (
           <>
             <p className="mt-16 text-2xl font-bold">{t("youMayLike")}</p>
-            <div className="!mb-24 grid auto-rows-fr grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+            <div className="!mb-24 public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
               {similarTrips.map((trip) => (
                 <Link
                   key={trip.slug}
                   href={`/trips/${trip.slug}`}
-                  className="block min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
+                  className="public-tour-item min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
                 >
-                  <Card id={`book-trip-outside-id-${trip.id}`} className="flex h-full flex-col">
+                  <Card id={`book-trip-outside-id-${trip.id}`} className="public-tour-card">
                     <CardHeader className="relative h-48 w-full shrink-0 p-0">
                       <TripCardBadge badge={trip.badge} />
                       <Image
@@ -719,30 +719,15 @@ export default async function TripDetailsPage({
                         blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
                       />
                     </CardHeader>
-                    <CardContent className="flex flex-1 flex-col p-3">
-                      <h3 className="text-center text-xl font-semibold leading-snug [overflow-wrap:anywhere]">
+                    <CardContent className="public-tour-body">
+                      <h3 className="public-tour-title">
                         {localeAttribute(trip, "title")}
                       </h3>
                       <TripCardInfo trip={trip} />
-                      <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
-                        <TripCardPrice trip={trip} locale={locale}
-                          currency={locale === "en" || locale === "de" ? "€" : "$"}
-                          salePrice={(
-                            locale === "en" || locale === "de"
-                              ? (trip.englishAdultTripPriceInCents ?? trip.adultTripPriceInCents)
-                              : trip.adultTripPriceInCents
-                          ) / 100}
-                          originalPrice={
-                            locale === "en" ||
-                            locale === "de" ||
-                            trip.originalAdultTripPriceInCents === null
-                              ? null
-                              : trip.originalAdultTripPriceInCents / 100
-                          }
-                        />
-                        <Button>{t("bookNow")}</Button>
-                      </div>
                     </CardContent>
+                    <PublicTourCardFooter trip={trip} locale={locale}
+                      action={<Button>{t("bookNow")}</Button>}
+                    />
                   </Card>
                 </Link>
               ))}
