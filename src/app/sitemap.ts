@@ -1,4 +1,4 @@
-import { findTripSlugTransition } from "@/lib/seo/slug-redirects";
+import { findTripSlugTransition, isConsolidatedTripSlug } from "@/lib/seo/slug-redirects";
 import { destinationHref } from "@/lib/destination-url";
 import { privateTourIndexLocales } from "@/lib/seo/private-tour-eligibility";
 import { MetadataRoute } from "next";
@@ -76,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let tripEntries: MetadataRoute.Sitemap = [];
   try {
     const trips = await api.trip.listStaticParams();
-    tripEntries = trips.filter((t) => (VALID_SLUG.test(t.slug) || findTripSlugTransition(t.slug)?.id === t.id)).flatMap((t) =>
+    tripEntries = trips.filter((t) => !isConsolidatedTripSlug(t.slug) && (VALID_SLUG.test(t.slug) || findTripSlugTransition(t.slug)?.id === t.id)).flatMap((t) =>
       localizedEntries(
         `/trips/${t.slug}`,
         {

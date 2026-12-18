@@ -36,13 +36,27 @@ export function findTripSlugTransition(slug) {
   return tripSlugTransitions.find(({ oldSlug, newSlug }) => slug === oldSlug || slug === newSlug);
 }
 
+// Consolidations point to a separate retained tour and survive deletion of the source.
+const tripConsolidations = [
+  {
+    oldSlug: "st-catherines-monastery-and-dahab-city-tour",
+    newSlug: "the-monastery-of-st-catherine-and-the-city-of-dahab-from-dahab",
+  },
+];
+
+/** @param {string} slug */
+export function isConsolidatedTripSlug(slug) {
+  return tripConsolidations.some(({ oldSlug }) => oldSlug === slug);
+}
+
 /**
  * Leave trip redirects off until the compatible deployment is live and all
  * published replacements have been verified. Keep the compatible deployment
  * available for rollback even after the stored slugs have changed.
  */
 export function buildRedirects(enableTripRedirects = false) {
-  const slugRules = enableTripRedirects ? tripSlugTransitions.flatMap(({ oldSlug, newSlug }) => [
+  const redirects = enableTripRedirects ? [...tripConsolidations, ...tripSlugTransitions] : tripConsolidations;
+  const slugRules = redirects.flatMap(({ oldSlug, newSlug }) => [
     {
       source: `/:locale(en|ru|de)/trips/${oldSlug}`,
       destination: `/:locale/trips/${newSlug}`,
@@ -58,7 +72,7 @@ export function buildRedirects(enableTripRedirects = false) {
       destination: `/en/trips/${newSlug}`,
       statusCode: 301,
     },
-  ]) : [];
+  ]);
   return [
     ...slugRules,
     { source: "/tr", destination: "/en", statusCode: 301 },
