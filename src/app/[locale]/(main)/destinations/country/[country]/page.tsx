@@ -9,7 +9,7 @@ import { findCountryBySlug, getCountrySeoKey } from "@/lib/country-slug";
 import { localeAttributeFactory } from "@/lib/utils";
 import { privateToursEnabled } from "@/lib/private-tours";
 import { filteredTourSearchFormat, tourSearchLocationHref } from "@/lib/tour-search";
-import { Link, routing } from "@/i18n/routing";
+import { Link, publicLocales } from "@/i18n/routing";
 import { availableLocales, localizedSeo } from "@/lib/seo/alternates";
 import { cleanSchema, generateListSchema } from "../../../lib/seo/schemas";
 
@@ -48,7 +48,7 @@ type Props = {
 
 export async function generateStaticParams() {
   const countries = ["egypt", "turkey"];
-  return routing.locales.flatMap((locale) =>
+  return publicLocales.flatMap((locale) =>
     countries.map((country) => ({
       locale,
       country,
@@ -65,7 +65,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const selectedCountry = findCountryBySlug(countries, country);
   const available = selectedCountry
     ? availableLocales(selectedCountry.nameTr)
-    : routing.locales;
+    : publicLocales;
 
   const german = await germanCountryEligible(country).catch(() => false);
   if (!titleKey && !german) {

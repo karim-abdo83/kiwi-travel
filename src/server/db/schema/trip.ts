@@ -48,6 +48,7 @@ export const trip = pgTable("trips", (c) => ({
   serviceFormat: c.text("service_format", { enum: ["group", "private"] }),
   isVip: c.boolean("is_vip").notNull().default(false),
   featuredOnHomepage: c.boolean("featured_on_homepage").notNull().default(false),
+  isRecommended: c.boolean("is_recommended").notNull().default(false),
   partyPricesInCents: c.integer("party_prices_in_cents").array().notNull().default(sql`'{}'`),
   manualQuote: c.boolean("manual_quote").notNull().default(false),
   ticketPricing: c.jsonb("ticket_pricing").$type<TicketPricing>(),

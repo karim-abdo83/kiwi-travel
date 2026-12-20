@@ -97,6 +97,7 @@ export const tripFormSchema = z.object({
   serviceFormat: z.enum(["group", "private"]).nullable().optional(),
   isVip: z.boolean().optional(),
   featuredOnHomepage: z.boolean().optional(),
+  isRecommended: z.boolean().optional(),
   partyPricesInCents: z.array(
     z.number({ invalid_type_error: "Enter a price in whole USD cents" })
       .int("Enter a price in whole USD cents")

@@ -31,3 +31,16 @@ export function sortByPriority<T extends SortableTrip>(trips: readonly T[], opti
       (original.get(a.slug) ?? 0) - (original.get(b.slug) ?? 0),
   );
 }
+
+
+/** Preserve the existing default ranking inside each recommendation group. */
+export function sortRecommendedTours<T extends SortableTrip & { isRecommended: boolean }>(
+  trips: readonly T[],
+  options: PriorityOptions,
+): T[] {
+  const ranked = sortByPriority(trips, options);
+  return [
+    ...ranked.filter((trip) => trip.isRecommended),
+    ...ranked.filter((trip) => !trip.isRecommended),
+  ];
+}

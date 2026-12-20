@@ -8,3 +8,4 @@ export * from "./confirm-notification";
 export * from "./review-notification";
 export * from "./app-content";
 export * from "./contact-click";
+export * from "./media-asset";

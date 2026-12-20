@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaLibraryPicker } from "./media-library-picker";
 import { Button } from "@/components/ui/button";
 import { FormDescription, FormItem, FormLabel } from "@/components/ui/form";
 import { Check, Move, Plus, UploadCloud, X } from "lucide-react";
@@ -103,10 +104,22 @@ const UploadFilesField = ({ assets, setAssets }: UploadFilesFieldProps) => {
     <>
       <FormItem className="col-span-1 md:col-span-2">
         <FormLabel>Assets</FormLabel>
+        <div className="flex flex-wrap gap-2">
+          <MediaLibraryPicker
+            attachedUrls={assets.filter((asset) => !asset.isVideo).map((asset) => asset.preview)}
+            onSelect={(urls) => setAssets((current) => [
+              ...current,
+              ...urls.map((preview) => ({ preview, isVideo: false, isInitialData: true })),
+            ])}
+          />
+          <Button type="button" variant="outline" onClick={() => extraFilesRef.current?.click()}>
+            Upload New Images
+          </Button>
+        </div>
         <input
           ref={extraFilesRef}
           onChange={(e) => {
-            const files = Array.from(e.target.files!).map((file) =>
+            const files = Array.from(e.target.files ?? []).map((file) =>
               Object.assign(file, {
                 preview: URL.createObjectURL(file),
                 isVideo: file.type.startsWith("video"),
@@ -115,6 +128,7 @@ const UploadFilesField = ({ assets, setAssets }: UploadFilesFieldProps) => {
             );
 
             setAssets((pre) => [...pre, ...files]);
+            e.target.value = "";
           }}
           type="file"
           className="hidden"

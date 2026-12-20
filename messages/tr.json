@@ -335,6 +335,8 @@
     "reviewCount": "{count} değerlendirme",
     "allTripTypes": "Tümü",
     "sortBy": "Turları sırala",
+    "filterPrivateVip": "Özel ve VIP Turlar",
+    "filterGroupEconomy": "Grup ve Ekonomik Turlar",
     "sortRecommended": "Varsayılan / Önerilen",
     "sortHighestRating": "En yüksek puan",
     "sortLowestPrice": "En düşük fiyat",

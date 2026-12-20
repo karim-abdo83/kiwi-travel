@@ -3,7 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripCardPrice } from "@/components/trip-card-price";
+import { TripCardInfo } from "@/components/trip-card-info";
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 import {
   Select,
   SelectContent,
@@ -14,19 +15,18 @@ import {
 import { Link } from "@/i18n/routing";
 import {
   cn,
-  formatRating,
   localeAttributeFactory,
   mainImage,
 } from "@/lib/utils";
 import type { RouterOutputs } from "@/trpc/react";
-import { CalendarCheck, Clock, Star } from "lucide-react";
+import { CalendarCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { sortByPriority } from "@/lib/destination-seo/sort";
+import { sortRecommendedTours } from "@/lib/destination-seo/sort";
 
 type Destination = NonNullable<RouterOutputs["trip"]["listByDestination"]>;
-type SortOption = "recommended" | "rating" | "price-asc" | "price-desc";
+type SortOption = "recommended" | "rating" | "price-asc" | "price-desc" | "private-vip" | "group";
 
 interface DestinationTripsProps {
   trips: Destination["trips"];
@@ -50,7 +50,6 @@ export function DestinationTrips({
   lastTripTypes,
 }: DestinationTripsProps) {
   const t = useTranslations("DestinationTripsPage");
-  const tTimeUnits = useTranslations("General.timeUnits");
   const localeAttribute = localeAttributeFactory(locale);
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
   const [sortOption, setSortOption] = useState<SortOption>("recommended");
@@ -94,8 +93,14 @@ export function DestinationTrips({
             ),
           );
 
+    if (sortOption === "private-vip" || sortOption === "group") {
+      return sortRecommendedTours(filteredTrips.filter((trip) =>
+        sortOption === "private-vip" ? trip.eligiblePrivateVip : trip.eligibleGroup,
+      ), { priority, off: offSlugs, last: lastSlugs });
+    }
+
     if (sortOption === "recommended") {
-      return sortByPriority(filteredTrips, { priority, off: offSlugs, last: lastSlugs });
+      return sortRecommendedTours(filteredTrips, { priority, off: offSlugs, last: lastSlugs });
     }
 
     return [...filteredTrips].sort((a, b) => {
@@ -127,14 +132,7 @@ export function DestinationTrips({
           );
       }
     });
-  }, [selectedTypeId, sortOption, trips, priority, offSlugs, lastSlugs]);
-
-  const getLocaleDuration = (duration: string) =>
-    duration
-      .replaceAll("days", tTimeUnits("days"))
-      .replaceAll("day", tTimeUnits("day"))
-      .replaceAll("hours", tTimeUnits("hours"))
-      .replaceAll("hour", tTimeUnits("hour"));
+  }, [selectedTypeId, sortOption, trips, priority, offSlugs, lastSlugs, locale]);
 
   if (trips.length === 0) {
     return <p className="text-gray-500">{t("noTripsAvailable")}</p>;
@@ -177,15 +175,17 @@ export function DestinationTrips({
           ))}
         </div>
 
-        <div className="w-full md:w-56">
+        <div className="w-full md:w-auto md:min-w-56">
           <Select
             value={sortOption}
             onValueChange={(value) => setSortOption(value as SortOption)}
           >
-            <SelectTrigger aria-label={t("sortBy")}>
+            <SelectTrigger aria-label={t("sortBy")} className="h-auto min-h-9 gap-2 whitespace-normal text-left [&>span]:line-clamp-none [&>svg]:shrink-0">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="private-vip">{t("filterPrivateVip")}</SelectItem>
+              <SelectItem value="group">{t("filterGroupEconomy")}</SelectItem>
               <SelectItem value="recommended">
                 {t("sortRecommended")}
               </SelectItem>
@@ -202,15 +202,15 @@ export function DestinationTrips({
       {visibleTrips.length === 0 ? (
         <p className="mb-12 text-gray-500">{t("noMatchingTrips")}</p>
       ) : (
-        <div className="mb-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-12 public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {visibleTrips.map((trip) => (
             <Link
               key={trip.slug}
               href={`/trips/${trip.slug}`}
-              className="block overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
+              className="public-tour-item min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
             >
-              <Card className="flex h-full flex-col">
-                <CardHeader className="relative h-48 w-full p-0">
+              <Card className="public-tour-card">
+                <CardHeader className="relative h-48 w-full shrink-0 p-0">
                   <TripCardBadge badge={trip.badge} />
                   {offSet.has(trip.slug) && (
                     <span className="absolute right-3 top-3 z-10 rounded-md bg-gray-800/90 px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
@@ -224,29 +224,14 @@ export function DestinationTrips({
                     className="object-cover"
                   />
                 </CardHeader>
-                <CardContent className="flex flex-1 flex-col p-4">
+                <CardContent className="public-tour-body">
                   <h3
-                    className="line-clamp-2 min-h-[3rem] break-words text-base font-semibold leading-6"
+                    className="public-tour-title"
                     title={localeAttribute(trip, "title")}
                   >
                     {localeAttribute(trip, "title")}
                   </h3>
-                  <p className="mt-1 flex items-center gap-1 text-sm text-gray-500">
-                    <Clock className="size-4" />
-                    {getLocaleDuration(trip.duration)}
-                  </p>
-                  {trip.reviewsCount > 0 && (
-                    <p className="mt-2 flex items-center gap-1 text-sm text-gray-600">
-                      <Star className="size-4 fill-yellow-400 text-yellow-400" />
-                      <span>
-                        {formatRating(trip.reviewsValue)} (
-                        {t("reviewCount", {
-                          count: trip.reviewsCount,
-                        })}
-                        )
-                      </span>
-                    </p>
-                  )}
+                  <TripCardInfo trip={trip} />
                   <p
                     className="mt-2 flex w-fit cursor-help items-center gap-1 text-sm font-medium text-green-700"
                     title={t("usp3Text")}
@@ -254,29 +239,10 @@ export function DestinationTrips({
                     <CalendarCheck className="size-4" aria-hidden="true" />
                     {t("usp3Title")}
                   </p>
-                  <p className="mt-2 line-clamp-3 text-sm text-gray-700">
-                    {localeAttribute(trip, "description")}
-                  </p>
-                  <div className="mt-auto flex items-center justify-between pt-4">
-                    <TripCardPrice trip={trip} locale={locale}
-                      currency={locale === "en" || locale === "de" ? "€" : "$"}
-                      salePrice={
-                        (locale === "en" || locale === "de"
-                          ? (trip.englishAdultTripPriceInCents ??
-                            trip.adultTripPriceInCents)
-                          : trip.adultTripPriceInCents) / 100
-                      }
-                      originalPrice={
-                        locale === "en" ||
-                        locale === "de" ||
-                        trip.originalAdultTripPriceInCents === null
-                          ? null
-                          : trip.originalAdultTripPriceInCents / 100
-                      }
-                    />
-                    <Button>{t("bookNow")}</Button>
-                  </div>
                 </CardContent>
+                <PublicTourCardFooter trip={trip} locale={locale}
+                  action={<Button>{t("bookNow")}</Button>}
+                />
               </Card>
             </Link>
           ))}

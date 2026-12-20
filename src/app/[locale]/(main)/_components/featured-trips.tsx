@@ -20,10 +20,11 @@ import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { Link } from "@/i18n/routing";
 import { api } from "@/trpc/react";
-import { formatRating, localeAttributeFactory } from "@/lib/utils";
+import { localeAttributeFactory } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripCardPrice } from "@/components/trip-card-price";
+import { TripCardInfo } from "@/components/trip-card-info";
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 
 export default function FeaturedTrips() {
   const t = useTranslations("HomePage.featuredTrips");
@@ -61,18 +62,18 @@ export default function FeaturedTrips() {
             }}
             className="group relative w-full"
           >
-            <CarouselContent className="-ml-2 sm:-ml-4">
+            <CarouselContent className="public-tour-carousel -ml-2 sm:-ml-4">
               {isLoading &&
                 [1, 2, 3].map((item) => (
                   <CarouselItem
                     key={item}
-                    className="basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
+                    className="public-tour-slide flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
                   >
-                    <Card className="overflow-hidden">
+                    <Card className="flex w-full flex-col overflow-hidden">
                       <CardHeader className="p-0">
                         <Skeleton className="h-48 w-full object-cover" />
                       </CardHeader>
-                      <CardContent className="p-4">
+                      <CardContent className="p-3">
                         <Skeleton
                           className="select-none font-semibold leading-none tracking-tight text-transparent"
                           aria-hidden="true"
@@ -89,7 +90,7 @@ export default function FeaturedTrips() {
                           </Skeleton>
                         </div>
                       </CardContent>
-                      <CardFooter className="flex items-center justify-between p-4 pt-0">
+                      <CardFooter className="mt-auto flex flex-wrap items-end justify-between gap-2 p-3 pt-0">
                         <Skeleton
                           className="select-none text-lg font-bold text-transparent"
                           aria-hidden="true"
@@ -109,14 +110,14 @@ export default function FeaturedTrips() {
               {featuredTrips?.map((trip) => (
                 <CarouselItem
                   key={trip.id}
-                  className="basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
+                  className="public-tour-slide flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
                 >
-                  <Link href={`/trips/${trip.slug}`}>
+                  <Link href={`/trips/${trip.slug}`} className="public-tour-item w-full min-w-0">
                     <Card
                       id={`book-trip-outside-id-${trip.id}`}
-                      className="overflow-hidden"
+                      className="public-tour-card w-full overflow-hidden"
                     >
-                      <CardHeader className="relative p-0">
+                      <CardHeader className="relative shrink-0 p-0">
                         <TripCardBadge badge={trip.badge} />
                         <Image
                           src={trip.image}
@@ -131,39 +132,15 @@ export default function FeaturedTrips() {
                           blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
                         />
                       </CardHeader>
-                      <CardContent className="p-4">
-                        <CardTitle className="truncate">
+                      <CardContent className="public-tour-body">
+                        <CardTitle className="public-tour-title">
                           {localeAttribute(trip, "title")}
                         </CardTitle>
-                        {trip.reviewsValue !== 0 ? (
-                          <div className="mt-2 flex items-center">
-                            <Star className="h-5 w-5 fill-current text-yellow-400" />
-                            <span className="ml-1 text-sm">
-                              {formatRating(trip.reviewsValue)}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="mt-2 block h-5" aria-hidden="true" />
-                        )}
+                        <TripCardInfo trip={trip} />
                       </CardContent>
-                      <CardFooter className="flex items-center justify-between p-4 pt-0">
-                        <TripCardPrice trip={trip} locale={locale}
-                          currency={
-                            locale === "en" || locale === "de" ? "€" : "$"
-                          }
-                          salePrice={
-                            locale === "en" || locale === "de"
-                              ? trip.englishPrice
-                              : trip.price
-                          }
-                          originalPrice={
-                            locale === "en" || locale === "de"
-                              ? null
-                              : trip.originalPrice
-                          }
-                        />
-                        <Button size="sm">{t("buttonLabel")}</Button>
-                      </CardFooter>
+                      <PublicTourCardFooter trip={trip} locale={locale}
+                        action={<Button>{t("buttonLabel")}</Button>}
+                      />
                     </Card>
                   </Link>
                 </CarouselItem>

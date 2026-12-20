@@ -28,7 +28,7 @@ export function RichText({ text, strongLinks = false }: { text: string; strongLi
             {segment.text}
           </Link>
         ) : (
-          <span key={index}>{segment.text}</span>
+          <span data-protected-copy key={index}>{segment.text}</span>
         ),
       )}
     </>

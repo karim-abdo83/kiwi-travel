@@ -10,7 +10,7 @@ export default function IntroText() {
         <h2 className="text-3xl md:text-4xl font-bold mb-6 mt-6 text-foreground tracking-tight">
           {t("title")}
         </h2>
-        <p className="text-lg md:text-xl text-muted-foreground leading-relaxed">
+        <p data-protected-copy className="text-lg md:text-xl text-muted-foreground leading-relaxed">
           {t("description")}
         </p>
       </div>

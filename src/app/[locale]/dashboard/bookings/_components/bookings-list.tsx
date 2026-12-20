@@ -26,7 +26,8 @@ export const BookingsList = () => {
   const [selectedOperation, setSelectedOperation] = useState<
     "confirm" | "cancel" | "delete"
   >("confirm");
-  const [openBulkDelete, setOpenBulkDelete] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [pendingDelete, setPendingDelete] = useState<number[] | null>(null);
 
   const response = useCommonMutationResponse(undefined, refetch);
 
@@ -38,8 +39,31 @@ export const BookingsList = () => {
     api.tripBooking.adminMarkAsDoneBooking.useMutation(response);
   const { mutate: deleteBooking } =
     api.tripBooking.adminDelete.useMutation(response);
-  const { mutate: deleteAcceptedBulk } =
-    api.tripBooking.adminDeleteAcceptedBulk.useMutation(response);
+  const { mutate: deleteSelected, isPending: isDeleting } =
+    api.tripBooking.adminDeleteSelected.useMutation({
+      onSuccess: (result) => {
+        setPendingDelete(null);
+        setSelectedIds(new Set());
+        response.onSuccess(result);
+      },
+      onError: (error) => {
+        setPendingDelete(null);
+        setSelectedIds(new Set());
+        response.onError(error);
+        void refetch();
+      },
+    });
+
+  const eligible = (data ?? []).filter((booking) => booking.canDelete);
+  const selection = eligible.filter(({ id }) => selectedIds.has(id)).map(({ id }) => id);
+
+  const selectOldest = () => {
+    const oldest = [...eligible]
+      .sort((a, b) => a.bookingDate.localeCompare(b.bookingDate) ||
+        a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id)
+      .slice(0, 50);
+    setSelectedIds(new Set(oldest.map(({ id }) => id)));
+  };
 
   const handleOperation = () => {
     if (selectedBooking) {
@@ -75,6 +99,54 @@ export const BookingsList = () => {
   type Booking = NonNullable<typeof data>[number];
 
   const columns: ColumnDef<Booking>[] = [
+    {
+      id: "select",
+      enableSorting: false,
+      header: ({ table }) => {
+        const visibleIds = table.getRowModel().rows
+          .filter(({ original }) => original.canDelete).map(({ original }) => original.id);
+        const checked = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+        return (
+          <label className="flex items-center gap-2 whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={!visibleIds.length || isDeleting}
+              onChange={(event) => {
+                const select = event.currentTarget.checked;
+                setSelectedIds((current) => {
+                  const next = new Set(current);
+                  for (const id of visibleIds) {
+                    if (select) next.add(id);
+                    else next.delete(id);
+                  }
+                  return next;
+                });
+              }}
+            />
+            Select All Visible
+          </label>
+        );
+      },
+      cell: ({ row: { original } }) => (
+        <input
+          type="checkbox"
+          aria-label={`Select booking ${original.id}`}
+          title={original.canDelete ? undefined : "Protected booking"}
+          disabled={!original.canDelete || isDeleting}
+          checked={original.canDelete && selectedIds.has(original.id)}
+          onChange={(event) => {
+            const select = event.currentTarget.checked;
+            setSelectedIds((current) => {
+              const next = new Set(current);
+              if (select) next.add(original.id);
+              else next.delete(original.id);
+              return next;
+            });
+          }}
+        />
+      ),
+    },
     {
       accessorKey: "userPhone",
       header: "User Phone",
@@ -166,6 +238,8 @@ export const BookingsList = () => {
           <Button
             variant="destructive"
             size="icon"
+            aria-label="Delete booking"
+            disabled={!request.canDelete || isDeleting}
             onClick={() => {
               setSelectedBooking(request.id);
               setSelectedOperation("delete");
@@ -180,13 +254,13 @@ export const BookingsList = () => {
 
   return (
     <>
-      <div className="flex justify-end mb-3">
-        <Button
-          variant="destructive"
-          onClick={() => setOpenBulkDelete(true)}
-          disabled={!data?.some((b) => b.status === "accepted")}
-        >
-          Delete all accepted
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+        <span className="text-sm text-muted-foreground">{selection.length} selected</span>
+        <Button variant="outline" onClick={selectOldest} disabled={!eligible.length || isDeleting}>
+          Select Oldest 50 Eligible
+        </Button>
+        <Button variant="destructive" onClick={() => setPendingDelete(selection)} disabled={!selection.length || isDeleting}>
+          Delete Selected
         </Button>
       </div>
       <DataTable columns={columns} data={data ?? []} />
@@ -228,26 +302,25 @@ export const BookingsList = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={openBulkDelete} onOpenChange={setOpenBulkDelete}>
+      <Dialog open={pendingDelete !== null} onOpenChange={(open) => {
+        if (!open && !isDeleting) setPendingDelete(null);
+      }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete all accepted bookings</DialogTitle>
+            <DialogTitle>Delete {pendingDelete?.length} selected booking request(s)?</DialogTitle>
             <DialogDescription>
-              This will permanently delete all bookings with status "accepted". This action cannot be undone.
+              This permanently removes the selected requests from booking history.
+              Bookings scheduled for today or later and bookings with linked reviews or notification records are protected.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpenBulkDelete(false)}>
+            <Button variant="outline" disabled={isDeleting} onClick={() => setPendingDelete(null)}>
               Cancel
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                deleteAcceptedBulk();
-                setOpenBulkDelete(false);
-              }}
-            >
-              Delete all
+            <Button variant="destructive" disabled={isDeleting || !pendingDelete?.length} onClick={() => {
+              if (pendingDelete?.length) deleteSelected(pendingDelete);
+            }}>
+              {isDeleting ? "Deleting…" : "Delete Selected"}
             </Button>
           </DialogFooter>
         </DialogContent>

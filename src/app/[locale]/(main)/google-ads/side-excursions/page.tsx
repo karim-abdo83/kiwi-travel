@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { TripCardPrice } from "@/components/trip-card-price";
+import { TripCardInfo } from "@/components/trip-card-info";
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 import { env } from "@/env";
 import { Link } from "@/i18n/routing";
 import { mainImage } from "@/lib/utils";
@@ -97,15 +98,15 @@ export default async function SideExcursionsAdsPage({
           Tours available from Side
         </h2>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {trips.map((trip) => (
             <Link
               key={trip.slug}
               href={`/trips/${trip.slug}`}
-              className="block overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
+              className="public-tour-item min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
             >
-              <Card className="h-full">
-                <CardHeader className="relative h-48 w-full p-0">
+              <Card className="public-tour-card">
+                <CardHeader className="relative h-48 w-full shrink-0 p-0">
                   <Image
                     src={mainImage(trip.assetsUrls)}
                     alt={trip.titleEn}
@@ -114,23 +115,15 @@ export default async function SideExcursionsAdsPage({
                     className="object-cover"
                   />
                 </CardHeader>
-                <CardContent className="p-4">
-                  <h3 className="break-words text-base font-semibold">
+                <CardContent className="public-tour-body">
+                  <h3 className="public-tour-title">
                     {trip.titleEn}
                   </h3>
-                  <div className="mt-4 flex items-center justify-between gap-3">
-                    <TripCardPrice trip={trip} locale={locale}
-                      currency="€"
-                      salePrice={trip.adultTripPriceInCents / 100}
-                      originalPrice={
-                        trip.originalAdultTripPriceInCents === null
-                          ? null
-                          : trip.originalAdultTripPriceInCents / 100
-                      }
-                    />
-                    <Button>Book Now</Button>
-                  </div>
+                  <TripCardInfo trip={trip} />
                 </CardContent>
+                <PublicTourCardFooter trip={trip} locale={locale}
+                  action={<Button>Book Now</Button>}
+                />
               </Card>
             </Link>
           ))}

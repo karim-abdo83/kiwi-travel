@@ -1,3 +1,4 @@
+import { ContentProtection } from "@/components/content-protection";
 import { destinationHref } from "@/lib/destination-url";
 import { api } from "@/trpc/server";
 import { getCountrySlug } from "@/lib/country-slug";
@@ -86,6 +87,7 @@ export default async function MainLayout({
         )
       }
       <ContactsSidebar />
+      <ContentProtection />
     </>
   );
 }

@@ -235,6 +235,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
       serviceFormat: initialData?.serviceFormat ?? null,
       isVip: initialData?.isVip ?? false,
       featuredOnHomepage: initialData?.featuredOnHomepage ?? false,
+      isRecommended: initialData?.isRecommended ?? false,
       manualQuote: initialData?.manualQuote ?? false,
       ticketPricing: initialData?.ticketPricing ?? null,
       pickupAreas: initialData?.pickupAreas ?? [],
@@ -274,15 +275,22 @@ export function TripForm({ initialData, id }: TripFormProps) {
     setCurrentUploadingFileIndex(0);
     setProgressDialogOpen(true);
 
-    const res = (await startUpload(files))!;
+    const uploaded = await startUpload(files);
+    if (!uploaded || uploaded.length !== files.length) {
+      throw new Error("Some files could not be uploaded.");
+    }
 
-    let currentResultIndex = 0;
-
-    return assets.map((asset) =>
-      asset.isInitialData
-        ? asset.preview
-        : `${res[currentResultIndex++]!.url}?type=${asset.isVideo ? "video" : "image"}`,
-    );
+    const uploadedAssets = new Map<AssetFile, AssetFile>();
+    files.forEach((file, index) => {
+      const original = file as unknown as AssetFile;
+      uploadedAssets.set(original, {
+        preview: `${uploaded[index]!.url}?type=${original.isVideo ? "video" : "image"}`,
+        isVideo: original.isVideo,
+        isInitialData: true,
+      });
+    });
+    setAssets((current) => current.map((asset) => uploadedAssets.get(asset) ?? asset));
+    return assets.map((asset) => (uploadedAssets.get(asset) ?? asset).preview);
   };
 
   const handleSubmit = async (value: TripFormValues) => {
@@ -1124,6 +1132,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
           {([
             ["isVip", "VIP"],
             ["featuredOnHomepage", "Featured on homepage"],
+            ["isRecommended", "Recommended Tour"],
             ["manualQuote", "Request a quote"],
           ] as const).map(([name, label]) => (
             <FormField

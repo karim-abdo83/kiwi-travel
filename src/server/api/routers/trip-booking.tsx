@@ -1,3 +1,4 @@
+import { bookingCanBeDeleted, deleteBookingRequests } from "@/server/api/delete-booking-requests";
 import { pickupOptions, pickupLabels, type PickupSnapshot } from "@/lib/pickup-pricing";
 import { privateToursEnabled } from "@/lib/private-tours";
 import { resolveBookingPricing } from "@/server/api/booking-pricing";
@@ -861,6 +862,7 @@ export const tripBookingRouter = createTRPCRouter({
             },
           },
           orderBy: desc(tripBooking.isSeenByAdmin),
+          extras: { canDelete: bookingCanBeDeleted().as("can_delete") },
         });
 
         await tx.update(tripBooking).set({
@@ -871,25 +873,12 @@ export const tripBookingRouter = createTRPCRouter({
       }),
   ),
   adminDelete: adminProcedure
-    .input(z.number())
-    .mutation(async ({ ctx, input }) => {
-      await ctx.db.delete(tripBooking).where(eq(tripBooking.id, input));
-
-      return {
-        message: "Deleted Successfully",
-      };
-    }),
-  adminDeleteAcceptedBulk: adminProcedure.mutation(async ({ ctx }) => {
-    const deleted = await ctx.db
-      .delete(tripBooking)
-      .where(eq(tripBooking.status, "accepted" as const));
-
-    return {
-      message: "All accepted bookings deleted successfully",
-      count:
-        (deleted as unknown as { rowCount?: number }).rowCount ?? undefined,
-    };
-  }),
+    .input(z.number().int().positive())
+    .mutation(({ ctx, input }) => deleteBookingRequests(ctx.db, [input])),
+  adminDeleteSelected: adminProcedure
+    .input(z.array(z.number().int().positive()).min(1).max(1000)
+      .refine((ids) => new Set(ids).size === ids.length, "Booking IDs must be unique."))
+    .mutation(({ ctx, input }) => deleteBookingRequests(ctx.db, input)),
 });
 
 async function sendEmail({

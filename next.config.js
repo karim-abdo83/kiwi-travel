@@ -1,7 +1,8 @@
 import { env } from "./src/env.js";
 import createNextIntlPlugin from "next-intl/plugin";
 import path from "path";
-import { buildRedirects } from "./src/lib/seo/slug-redirects.js";
+import postgres from "postgres";
+import { buildRedirects, tripSlugTransitions } from "./src/lib/seo/slug-redirects.js";
 
 const withNextIntl = createNextIntlPlugin();
 
@@ -49,13 +50,42 @@ const config = {
   
   // 301: Egypt trip slugs with typos and removed locales (see src/lib/seo/slug-redirects.js)
   async redirects() {
-    return buildRedirects();
+    const enableTripRedirects = process.env.KIWI_ENABLE_TRIP_SLUG_REDIRECTS === "true";
+    if (!enableTripRedirects) return buildRedirects();
+
+    const isPreview = process.env.VERCEL_ENV === "preview" || process.env.KIWI_PREVIEW === "true";
+    const databaseUrl = isPreview ? process.env.KIWI_PREVIEW_DATABASE_URL : env.DATABASE_URL;
+    if (!databaseUrl || (isPreview && databaseUrl === env.DATABASE_URL)) {
+      throw new Error("Trip redirect activation requires the deployment's own database.");
+    }
+
+    const sql = postgres(databaseUrl, { max: 1, connect_timeout: 10 });
+    try {
+      const slugs = tripSlugTransitions.flatMap(({ oldSlug, newSlug }) => [oldSlug, newSlug]);
+      const rows = await sql`select id, slug from trips where slug in ${sql(slugs)}`;
+      const invalid = tripSlugTransitions.filter(({ id, oldSlug, newSlug }) => {
+        const matches = rows.filter((row) => row.slug === newSlug);
+        return matches.length !== 1 || matches[0]?.id !== id || rows.some((row) => row.slug === oldSlug);
+      });
+      if (invalid.length) {
+        throw new Error(`Trip redirect activation blocked by incomplete renames or conflicting slugs for IDs: ${invalid.map(({ id }) => id).join(", ")}.`);
+      }
+    } finally {
+      await sql.end();
+    }
+
+    return buildRedirects(true);
   },
 
   async headers() {
     const headers = [
       {
-        source: "/api/:path*",
+        // Admin booking and media procedures may be included in tRPC batches.
+        source: "/api/trpc/:procedures([^/]*(?:media(?:[.]|%2[eE])|tripBooking(?:[.]|%2[eE])admin)[^/]*)",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
+      {
+        source: "/api/:path((?!trpc/[^/]*(?:media(?:[.]|%2[eE])|tripBooking(?:[.]|%2[eE])admin)).*)",
         headers: [
           {
             key: "Cache-Control",

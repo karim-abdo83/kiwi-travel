@@ -3,7 +3,8 @@ import { groupCardPrice, groupPackageForLocale } from "@/lib/group-card-price";
 import { germanTripPage } from "@/lib/seo/german-content";
 import { AssetGallery } from "@/components/asset-gallery";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripCardPrice } from "@/components/trip-card-price";
+import { TripCardInfo } from "@/components/trip-card-info";
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -121,11 +122,11 @@ export async function generateMetadata({
       absolute: title,
     },
     description: seoDescription,
-    ...localizedSeo(`/trips/${slug}`, locale, available, trip.isAvailable && germanTripPage(trip)),
+    ...localizedSeo(`/trips/${trip.slug}`, locale, available, trip.isAvailable && germanTripPage(trip)),
     openGraph: {
       title,
       description: seoDescription,
-      url: `/${locale}/trips/${slug}`,
+      url: `/${locale}/trips/${trip.slug}`,
       images: [
         {
           url: mainImage(trip.assetsUrls),
@@ -178,7 +179,7 @@ export default async function TripDetailsPage({
       }));
   }
 
-  const similarTrips = await api.trip.similar(Number(trip.destinationId));
+  const similarTrips = await api.trip.similar({ tripId: trip.id, locale });
   const localizedAdultPriceInCents =
     locale === "en" || locale === "de"
       ? (trip.englishAdultTripPriceInCents ?? trip.adultTripPriceInCents)
@@ -250,14 +251,6 @@ export default async function TripDetailsPage({
       ),
     },
   };
-  const getLocaleDuration = (duration: string) => {
-    return duration
-      .replaceAll("days", t_TimeUnits("days"))
-      .replaceAll("hours", t_TimeUnits("hours"))
-      .replaceAll("day", t_TimeUnits("day"))
-      .replaceAll("hour", t_TimeUnits("hour"));
-  };
-
   const baseUrl = (env.NEXT_PUBLIC_APP_URL || "https://karimtor.com").replace(
     /\/$/,
     "",
@@ -349,7 +342,7 @@ export default async function TripDetailsPage({
                   {localeAttribute(trip.destination, "name")}
                 </span>
               </div>
-              <div className="mt-4 text-muted-foreground">
+              <div data-protected-copy className="mt-4 text-muted-foreground">
                 {localeAttribute(trip, "description")}
               </div>
             </div>
@@ -563,6 +556,7 @@ export default async function TripDetailsPage({
               <TabsContent value="description" className="mt-6 space-y-4">
                 <p className="text-xl font-semibold">{t("tabs.description")}</p>
                 <div
+                  data-protected-copy
                   className="rich-text-editor-cotent prose"
                   dangerouslySetInnerHTML={{
                     __html: localeAttribute(trip, "longDescription"),
@@ -700,60 +694,46 @@ export default async function TripDetailsPage({
           </div>
         </div>
 
-        {/* Similar Trips */}
-        <p className="mt-16 text-2xl font-bold">{t("youMayLike")}</p>
-        <div className="!mb-24 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {similarTrips.map((trip) => (
-            <Link
-              key={trip.slug}
-              href={`/trips/${trip.slug}`}
-              className="block overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
-            >
-              <Card id={`book-trip-outside-id-${trip.id}`} className="h-full">
-                <CardHeader className="relative h-48 w-full p-0">
-                  <TripCardBadge badge={trip.badge} />
-                  <Image
-                    src={mainImage(trip.assetsUrls)}
-                    alt={localeAttribute(trip, "title")}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                    loading="lazy"
-                    decoding="async"
-                    className="object-cover"
-                    placeholder="blur"
-                    blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
-                  />
-                </CardHeader>
-                <CardContent className="p-4">
-                  <h3 className="truncate text-xl font-semibold">
-                    {localeAttribute(trip, "title")}
-                  </h3>
-                  <p className="mt-1 flex items-center gap-1 text-sm text-gray-500">
-                    <Clock className="size-4" />
-                    {getLocaleDuration(trip.duration)}
-                  </p>
-                  <p className="mt-2 line-clamp-2">
-                    {localeAttribute(trip, "description")}
-                  </p>
-                  <div className="mt-4 flex items-center justify-between">
-                    <TripCardPrice trip={trip} locale={locale}
-                      currency={locale === "en" || locale === "de" ? "€" : "$"}
-                      salePrice={localizedAdultPriceInCents / 100}
-                      originalPrice={
-                        locale === "en" ||
-                        locale === "de" ||
-                        trip.originalAdultTripPriceInCents === null
-                          ? null
-                          : trip.originalAdultTripPriceInCents / 100
-                      }
+        {similarTrips.length > 0 && (
+          <>
+            <p className="mt-16 text-2xl font-bold">{t("youMayLike")}</p>
+            <div className="!mb-24 public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+              {similarTrips.map((trip) => (
+                <Link
+                  key={trip.slug}
+                  href={`/trips/${trip.slug}`}
+                  className="public-tour-item min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
+                >
+                  <Card id={`book-trip-outside-id-${trip.id}`} className="public-tour-card">
+                    <CardHeader className="relative h-48 w-full shrink-0 p-0">
+                      <TripCardBadge badge={trip.badge} />
+                      <Image
+                        src={mainImage(trip.assetsUrls)}
+                        alt={localeAttribute(trip, "title")}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                        loading="lazy"
+                        decoding="async"
+                        className="object-cover"
+                        placeholder="blur"
+                        blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
+                      />
+                    </CardHeader>
+                    <CardContent className="public-tour-body">
+                      <h3 className="public-tour-title">
+                        {localeAttribute(trip, "title")}
+                      </h3>
+                      <TripCardInfo trip={trip} />
+                    </CardContent>
+                    <PublicTourCardFooter trip={trip} locale={locale}
+                      action={<Button>{t("bookNow")}</Button>}
                     />
-                    <Button>{t("bookNow")}</Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
       </main>
     </>
   );

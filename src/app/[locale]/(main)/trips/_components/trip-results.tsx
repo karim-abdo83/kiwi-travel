@@ -9,18 +9,16 @@ import {
 } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
-import { TripCardPrice } from "@/components/trip-card-price";
+import { TripCardInfo } from "@/components/trip-card-info";
+import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 import { PLACEHOLDER_IMAGE, TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { Link } from "@/i18n/routing";
 import { searchDisplayName } from "@/lib/tour-search";
-import { formatRating } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import {
-  Calendar,
   ChevronLeft,
   ChevronRight,
   MapPin,
-  Star,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
@@ -29,7 +27,6 @@ import { SearchContext } from "./search-provider";
 
 export function TripResults() {
   const t = useTranslations("TripsPage");
-  const t_TimeUnits = useTranslations("General.timeUnits");
 
   const { searchValue, isExtraFiltersOpen } = use(SearchContext);
   const [pageIndex, setPageIndex] = useState(0);
@@ -90,14 +87,6 @@ export function TripResults() {
     totalCount: data.totalCount,
   });
 
-  const getDuration = (duration: string) => {
-    return duration
-      .replaceAll("days", t_TimeUnits("days"))
-      .replaceAll("hours", t_TimeUnits("hours"))
-      .replaceAll("day", t_TimeUnits("day"))
-      .replaceAll("hour", t_TimeUnits("hour"));
-  };
-
   return (
     <div className="col-span-2">
       <div className="mb-6 flex items-center justify-between">
@@ -105,79 +94,52 @@ export function TripResults() {
           {t("tripsFoundHeader", { count: data.totalCount })}
         </h2>
       </div>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2">
         {data.items.map((trip) => (
-          <Link href={`/trips/${trip.slug}`}>
-            <Card
-              key={trip.id}
-              id={`book-trip-outside-id-${trip.id}`}
-              className="relative overflow-hidden"
-            >
-              {trip.isFeatured && !trip.badge && (
-                <div className="absolute -left-10 top-10 z-10 w-48 -rotate-45 bg-red-500 py-[1px] text-center text-primary-foreground">
-                  {t("featured")}
-                </div>
-              )}
-              <div className="relative h-48">
-                <TripCardBadge badge={trip.badge} />
-                <Image
-                  src={trip.image || PLACEHOLDER_IMAGE}
-                  alt={searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
-                  fill
-                  className="object-cover"
-                />
+          <Card
+            key={trip.id}
+            id={`book-trip-outside-id-${trip.id}`}
+            className="public-tour-card relative min-w-0 overflow-hidden"
+          >
+            {trip.isFeatured && !trip.badge && (
+              <div className="absolute -left-10 top-10 z-10 w-48 -rotate-45 bg-red-500 py-[1px] text-center text-primary-foreground">
+                {t("featured")}
               </div>
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold">
-                      {searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
-                    </h3>
-                    <Link
-                      href={`/destinations/${trip.destinationSlug}`}
-                      className="mt-1 flex items-center text-sm text-muted-foreground hover:text-primary"
-                    >
-                      <MapPin className="mr-1 h-4 w-4" />
-                      {searchDisplayName(locale, { en: trip.locationEn, ru: trip.locationRu, de: trip.locationDe, tr: trip.locationTr })}
-                    </Link>
-                  </div>
-                  <div className="text-right">
-                    <TripCardPrice trip={trip} locale={locale}
-                      currency={locale === "en" || locale === "de" ? "€" : "$"}
-                      salePrice={
-                        locale === "en" || locale === "de"
-                          ? trip.englishPrice
-                          : trip.price
-                      }
-                      originalPrice={
-                        locale === "en" || locale === "de"
-                          ? null
-                          : trip.originalPrice
-                      }
-                      perPersonLabel={t("tripCardPricePerPerson")}
-                      align="end"
-                    />
-                  </div>
-                </div>
+            )}
+            <div className="relative h-48 shrink-0">
+              <TripCardBadge badge={trip.badge} />
+              <Image
+                src={trip.image || PLACEHOLDER_IMAGE}
+                alt={searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
+                fill
+                className="object-cover"
+              />
+            </div>
+            <CardContent className="public-tour-body">
+              <h3 className="public-tour-title">
+                <Link
+                  href={`/trips/${trip.slug}`}
+                  className="after:absolute after:inset-0 after:content-['']"
+                >
+                  {searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
+                </Link>
+              </h3>
+              <Link
+                href={`/destinations/${trip.destinationSlug}`}
+                className="relative z-10 mx-auto mt-1 flex w-fit max-w-full items-center text-sm text-muted-foreground hover:text-primary"
+              >
+                <MapPin className="mr-1 h-4 w-4 shrink-0" />
+                {searchDisplayName(locale, { en: trip.locationEn, ru: trip.locationRu, de: trip.locationDe, tr: trip.locationTr })}
+              </Link>
 
-                <div className="mt-4 flex items-center justify-between text-sm">
-                  <div className="flex items-center">
-                    <Calendar className="mr-1 h-4 w-4" />
-                    {getDuration(trip.duration)}
-                  </div>
-                  {trip.reviewsCount !== 0 && (
-                    <div className="flex items-center">
-                      <Star className="mr-1 h-4 w-4 text-yellow-500" />
-                      {formatRating(trip.reviewsValue)} ({trip.reviewsCount})
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-              <CardFooter className="p-4 pt-0">
-                <Button className="w-full">{t("viewDetailsButton")}</Button>
-              </CardFooter>
-            </Card>
-          </Link>
+              <TripCardInfo trip={trip} />
+            </CardContent>
+            <PublicTourCardFooter trip={trip} locale={locale} perPersonLabel={t("tripCardPricePerPerson")}
+              action={<Button asChild className="relative z-10 w-full">
+                <Link href={`/trips/${trip.slug}`}>{t("viewDetailsButton")}</Link>
+              </Button>}
+            />
+          </Card>
         ))}
       </div>
 

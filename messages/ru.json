@@ -1,4 +1,10 @@
 {
+  "TourCard": {
+    "availableDays": "Дни проведения",
+    "everyDay": "Ежедневно",
+    "duration": "Продолжительность",
+    "reviewCount": "{count, plural, one {# отзыв} few {# отзыва} many {# отзывов} other {# отзыва}}"
+  },
   "HomePage": {
     "weProvide": {
       "sectionTitle": "Наши услуги",
@@ -347,6 +353,8 @@
     "reviewCount": "{count, plural, one {# отзыв} few {# отзыва} many {# отзывов} other {# отзыва}}",
     "allTripTypes": "Все",
     "sortBy": "Сортировать поездки",
+    "filterPrivateVip": "Индивидуальные и VIP-туры",
+    "filterGroupEconomy": "Групповые туры — Эконом",
     "sortRecommended": "По умолчанию / Рекомендуемые",
     "sortHighestRating": "Сначала с высоким рейтингом",
     "sortLowestPrice": "Сначала дешевле",
