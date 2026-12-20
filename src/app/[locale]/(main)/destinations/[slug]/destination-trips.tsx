@@ -23,7 +23,7 @@ import { CalendarCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { sortByPriority } from "@/lib/destination-seo/sort";
+import { sortRecommendedTours } from "@/lib/destination-seo/sort";
 
 type Destination = NonNullable<RouterOutputs["trip"]["listByDestination"]>;
 type SortOption = "recommended" | "rating" | "price-asc" | "price-desc" | "private-vip" | "group";
@@ -91,13 +91,13 @@ export function DestinationTrips({
           );
 
     if (sortOption === "private-vip" || sortOption === "group") {
-      return sortByPriority(filteredTrips.filter((trip) =>
+      return sortRecommendedTours(filteredTrips.filter((trip) =>
         sortOption === "private-vip" ? trip.eligiblePrivateVip : trip.eligibleGroup,
       ), { priority, off: offSlugs });
     }
 
     if (sortOption === "recommended") {
-      return sortByPriority(filteredTrips, { priority, off: offSlugs });
+      return sortRecommendedTours(filteredTrips, { priority, off: offSlugs });
     }
 
     return [...filteredTrips].sort((a, b) => {

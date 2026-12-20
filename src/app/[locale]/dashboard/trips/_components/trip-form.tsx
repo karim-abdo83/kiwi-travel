@@ -235,6 +235,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
       serviceFormat: initialData?.serviceFormat ?? null,
       isVip: initialData?.isVip ?? false,
       featuredOnHomepage: initialData?.featuredOnHomepage ?? false,
+      isRecommended: initialData?.isRecommended ?? false,
       manualQuote: initialData?.manualQuote ?? false,
       ticketPricing: initialData?.ticketPricing ?? null,
       pickupAreas: initialData?.pickupAreas ?? [],
@@ -1131,6 +1132,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
           {([
             ["isVip", "VIP"],
             ["featuredOnHomepage", "Featured on homepage"],
+            ["isRecommended", "Recommended Tour"],
             ["manualQuote", "Request a quote"],
           ] as const).map(([name, label]) => (
             <FormField

@@ -264,6 +264,7 @@ export const tripRouter = createTRPCRouter({
         .insert(trip)
         .values({
           ...rest,
+          isRecommended: false,
           titleEn: original.titleEn + " (Copy)",
           titleRu: original.titleRu + " (Copy)",
           assetsUrls: original.assetsUrls,
@@ -680,6 +681,7 @@ export const tripRouter = createTRPCRouter({
                 badge: true,
                 assetsUrls: true,
                 isFeatured: true,
+                isRecommended: true,
               },
               with: {
                 tripTypes: {
