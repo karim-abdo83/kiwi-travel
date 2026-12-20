@@ -35,6 +35,8 @@ interface DestinationTripsProps {
   priority?: readonly string[];
   /** Out-of-season trips: badge on the card, sorted last in "Default / Recommended". */
   offSlugs?: readonly string[];
+  /** Trips moved to the end of "Default / Recommended" (before off-season trips), without a badge. */
+  lastSlugs?: readonly string[];
   /** Trip-type chips moved to the end of the filter row (English names). */
   lastTripTypes?: readonly string[];
 }
@@ -44,6 +46,7 @@ export function DestinationTrips({
   locale,
   priority,
   offSlugs,
+  lastSlugs,
   lastTripTypes,
 }: DestinationTripsProps) {
   const t = useTranslations("DestinationTripsPage");
@@ -92,7 +95,7 @@ export function DestinationTrips({
           );
 
     if (sortOption === "recommended") {
-      return sortByPriority(filteredTrips, { priority, off: offSlugs });
+      return sortByPriority(filteredTrips, { priority, off: offSlugs, last: lastSlugs });
     }
 
     return [...filteredTrips].sort((a, b) => {
@@ -124,7 +127,7 @@ export function DestinationTrips({
           );
       }
     });
-  }, [selectedTypeId, sortOption, trips, priority, offSlugs]);
+  }, [selectedTypeId, sortOption, trips, priority, offSlugs, lastSlugs]);
 
   const getLocaleDuration = (duration: string) =>
     duration

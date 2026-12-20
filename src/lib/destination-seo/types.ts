@@ -38,5 +38,7 @@ export type DestinationSeoConfig = {
     priority?: string[];
     off?: string[];
     hidden?: string[];
+    /** Trips moved to the end of the "Recommended" order (before off-season trips). No badge. */
+    last?: string[];
   };
 };

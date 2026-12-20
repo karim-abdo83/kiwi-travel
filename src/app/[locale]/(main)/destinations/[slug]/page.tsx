@@ -20,6 +20,7 @@ import {
   getDestinationSeo,
   pickLocale,
   visibleTrips,
+  withCurrentYear,
 } from "@/lib/destination-seo";
 import { sortByPriority } from "@/lib/destination-seo/sort";
 import { nearbyDestinations } from "@/lib/destination-seo/nearby";
@@ -58,7 +59,7 @@ export async function generateMetadata({
   const seo = getDestinationSeo(slug);
   const customMeta = pickLocale(seo?.meta, locale);
 
-  const title = customMeta?.title ?? `${name} | Best Trips & Tours`;
+  const title = customMeta ? withCurrentYear(customMeta.title) : `${name} | Best Trips & Tours`;
   const description =
     customMeta?.description ?? getSeoDescription({ locale, name });
 
@@ -116,6 +117,7 @@ export default async function DestinationTripsPage({
   const priorityOptions = {
     priority: seo?.trips?.priority,
     off: seo?.trips?.off,
+    last: seo?.trips?.last,
   };
 
   // --- Generic content (Egypt pages and general cancellation/refund FAQ) ---
@@ -361,9 +363,14 @@ export default async function DestinationTripsPage({
           <RichText text={customIntro.lead} strongLinks />
         </p>
       ) : (
-        <p className="mb-6 p-2 text-center text-lg leading-relaxed text-gray-700">
-          {intro}
-        </p>
+        // Generic intro: rich text (`[label](trip:<slug>)`), blank lines split paragraphs.
+        <div className="mb-6 space-y-4 p-2 text-center text-lg leading-relaxed text-gray-700">
+          {intro.split(/\n\s*\n/).map((paragraph, index) => (
+            <p key={index}>
+              <RichText text={paragraph.trim()} strongLinks />
+            </p>
+          ))}
+        </div>
       )}
 
       {/* Available Trips */}
@@ -373,6 +380,7 @@ export default async function DestinationTripsPage({
         locale={locale}
         priority={seo?.trips?.priority}
         offSlugs={seo?.trips?.off}
+        lastSlugs={seo?.trips?.last}
         lastTripTypes={
           seo?.season?.lowSeason ? seo.season.lastTripTypes : undefined
         }
