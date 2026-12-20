@@ -26,7 +26,7 @@ import { useMemo, useState } from "react";
 import { sortByPriority } from "@/lib/destination-seo/sort";
 
 type Destination = NonNullable<RouterOutputs["trip"]["listByDestination"]>;
-type SortOption = "recommended" | "rating" | "price-asc" | "price-desc";
+type SortOption = "recommended" | "rating" | "price-asc" | "price-desc" | "private-vip" | "group";
 
 interface DestinationTripsProps {
   trips: Destination["trips"];
@@ -90,6 +90,12 @@ export function DestinationTrips({
             ),
           );
 
+    if (sortOption === "private-vip" || sortOption === "group") {
+      return sortByPriority(filteredTrips.filter((trip) =>
+        sortOption === "private-vip" ? trip.eligiblePrivateVip : trip.eligibleGroup,
+      ), { priority, off: offSlugs });
+    }
+
     if (sortOption === "recommended") {
       return sortByPriority(filteredTrips, { priority, off: offSlugs });
     }
@@ -123,7 +129,7 @@ export function DestinationTrips({
           );
       }
     });
-  }, [selectedTypeId, sortOption, trips, priority, offSlugs]);
+  }, [selectedTypeId, sortOption, trips, priority, offSlugs, locale]);
 
   if (trips.length === 0) {
     return <p className="text-gray-500">{t("noTripsAvailable")}</p>;
@@ -166,15 +172,17 @@ export function DestinationTrips({
           ))}
         </div>
 
-        <div className="w-full md:w-56">
+        <div className="w-full md:w-auto md:min-w-56">
           <Select
             value={sortOption}
             onValueChange={(value) => setSortOption(value as SortOption)}
           >
-            <SelectTrigger aria-label={t("sortBy")}>
+            <SelectTrigger aria-label={t("sortBy")} className="h-auto min-h-9 gap-2 whitespace-normal text-left [&>span]:line-clamp-none [&>svg]:shrink-0">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="private-vip">{t("filterPrivateVip")}</SelectItem>
+              <SelectItem value="group">{t("filterGroupEconomy")}</SelectItem>
               <SelectItem value="recommended">
                 {t("sortRecommended")}
               </SelectItem>

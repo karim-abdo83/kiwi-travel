@@ -648,10 +648,15 @@ export const tripRouter = createTRPCRouter({
       });
       if (!primary) return undefined;
       const allowMapped = privateToursEnabled && (!filtered || input.format === "private-vip");
-      const eligible = await ctx.db.select({ id: trip.id }).from(trip).where(and(
+      const eligible = await ctx.db.select({
+        id: trip.id,
+        eligibleGroup: sql<boolean>`coalesce(${and(eq(trip.isAvailable, true), eq(trip.destinationId, primary.id), tourCategoryCondition("group"))}, false)`,
+        eligiblePrivateVip: sql<boolean>`coalesce(${and(eq(trip.isAvailable, true), tourCategoryCondition("private-vip"))}, false)`,
+      }).from(trip).where(and(
         or(eq(trip.destinationId, primary.id), allowMapped ? matchesPickupDestination(primary.id) : undefined),
         filtered ? tourSearchConditions("", input.format) : undefined,
       ));
+      const eligibilityById = new Map(eligible.map((record) => [record.id, record]));
       const [place, records] = await Promise.all([
         ctx.db.query.destination.findFirst({ where: eq(destination.id, primary.id) }),
         ctx.db.query.trip.findMany({
@@ -698,6 +703,8 @@ export const tripRouter = createTRPCRouter({
         trips: records.filter((record) => !germanCards || record.destinationId === primary.id || germanTripCard(record))
           .map(({ reviews, titleDe, descriptionDe, ...record }) => ({
             ...record,
+            eligibleGroup: eligibilityById.get(record.id)?.eligibleGroup ?? false,
+            eligiblePrivateVip: eligibilityById.get(record.id)?.eligiblePrivateVip ?? false,
             titleDe: filtered || germanCards ? titleDe : undefined,
             descriptionDe: filtered || germanCards ? descriptionDe : undefined,
             reviewsValue: reviews.length ? reviews.reduce((sum, review) => sum + review.ratingValue, 0) / reviews.length : 0,

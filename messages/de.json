@@ -345,6 +345,8 @@
     "reviewCount": "{count} Bewertungen",
     "allTripTypes": "Alle",
     "sortBy": "Sortieren nach",
+    "filterPrivateVip": "Privat- & VIP-Touren",
+    "filterGroupEconomy": "Gruppen- & Spartouren",
     "sortRecommended": "Empfohlen",
     "sortHighestRating": "Beste Bewertung",
     "sortLowestPrice": "Niedrigster Preis",

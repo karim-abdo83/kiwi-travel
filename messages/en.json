@@ -348,6 +348,8 @@
     "reviewCount": "{count, plural, one {# review} other {# reviews}}",
     "allTripTypes": "All",
     "sortBy": "Sort trips",
+    "filterPrivateVip": "Private & VIP Tours",
+    "filterGroupEconomy": "Group & Economy Tours",
     "sortRecommended": "Default / Recommended",
     "sortHighestRating": "Highest rating",
     "sortLowestPrice": "Lowest price first",
