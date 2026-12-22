@@ -1,6 +1,7 @@
 import { antalya } from "./antalya";
 import { sharm } from "./sharm";
 import { hurghada } from "./hurghada";
+import { dahab } from "./dahab";
 import type { DestinationSeoConfig, Localized, SeoLocale } from "./types";
 
 export type { DestinationSeoConfig, Localized, SeoLocale } from "./types";
@@ -10,15 +11,24 @@ const DESTINATION_SEO: Record<string, DestinationSeoConfig> = {
   [antalya.slug]: antalya,
   [sharm.slug]: sharm,
   [hurghada.slug]: hurghada,
+  [dahab.slug]: dahab,
 };
 
-export function getDestinationSeo(slug: string): DestinationSeoConfig | undefined {
-  return DESTINATION_SEO[slug];
+/** Pass `locale` to skip configs that don't apply to that language (see `locales`). */
+export function getDestinationSeo(slug: string, locale?: string): DestinationSeoConfig | undefined {
+  const config = DESTINATION_SEO[slug];
+  if (locale && config?.locales && !config.locales.some((l) => l === locale)) return undefined;
+  return config;
 }
 
 /** Value for the locale, or undefined when that locale has no custom content yet (no fallback to another language). */
 export function pickLocale<T>(value: Localized<T> | undefined, locale: string): T | undefined {
   return value?.[locale as SeoLocale];
+}
+
+/** Replaces `{year}` in config texts (titles) with the current year, so they don't go stale on 1 January. */
+export function withCurrentYear(text: string): string {
+  return text.replaceAll("{year}", String(new Date().getFullYear()));
 }
 
 /** Trips that stay in the destination grid (config `hidden` removed). */

@@ -7,7 +7,8 @@ export type PageSlug =
   | "sharm-el-sheikh-day-tours"
   | "hurghada-day-tours"
   | "cairo-day-tours"
-  | "marsa-alam-day-tours";
+  | "marsa-alam-day-tours"
+  | "dahab-day-tours";
 
 export type ContentSection = {
   title: string;
@@ -184,9 +185,10 @@ const appendGeneralFaqs = (
   ];
 };
 
+// Partial: a page can have content in some locales only (Dahab: RU only). Missing locale → English → none.
 export const PAGE_INTROS: Record<
   PageSlug,
-  Record<Locale, string> & { de?: string }
+  Partial<Record<Locale, string>> & { de?: string }
 > = {
   "sharm-el-sheikh-day-tours": {
     de: `Bei Tagesausflügen ab Scharm El-Scheich können Sie Ägypten bequem entdecken. Freuen Sie sich auf Bootsfahrten auf dem Roten Meer, Tauchausflüge, Wüstensafaris auf dem Sinai und Kulturreisen nach Kairo, Luxor, Jerusalem und Petra.`,
@@ -209,11 +211,17 @@ export const PAGE_INTROS: Record<
     en: `Marsa Alam Day Tours are for nature lovers. The region is famous for pristine reefs, dugongs, and dolphins in their natural habitat.`,
     tr: `Marsa Alam turları doğa severler içindir. Bölge, el değmemiş resifleri, deniz inekleri ve yunusları ile ünlüdür.`,
   },
+  // Rich text: `[label](trip:<slug>)` links, blank lines split paragraphs.
+  "dahab-day-tours": {
+    ru: `Экскурсии из Дахаба — это горы, пустыня и Красное море в одной поездке на Синай. Отсюда можно подняться на [гору Моисея](trip:mosess-mount-from-dahab), пройти по [Цветному каньону](trip:excursion-colors-of-sinai-from-dahab), поплавать с маской у Голубой дыры или съездить в [Петру](trip:petra-jordan-day-trip-from-dahab). Дахаб стоит на берегу Акабского залива, на востоке полуострова, поэтому до рифов и каньонов отсюда близко.
+
+Мы проводим туры и однодневные экскурсии из Дахаба с трансфером: забираем гостей из отелей и привозим обратно. Большинство экскурсий можно оплатить в день поездки, без предоплаты.`,
+  },
 };
 
 export const GLOBAL_EXTRA_CONTENT: Record<
   PageSlug,
-  Record<Locale, PageExtraContent> & { de?: PageExtraContent }
+  Partial<Record<Locale, PageExtraContent>> & { de?: PageExtraContent }
 > = {
   "sharm-el-sheikh-day-tours": {
     ru: {
@@ -738,6 +746,52 @@ export const GLOBAL_EXTRA_CONTENT: Record<
       ],
     },
   },
+  // RU only. Not in SHARED_FAQ_DESTINATION_SLUGS: payment and cancellation are already in these 7 questions.
+  "dahab-day-tours": {
+    ru: {
+      sections: [],
+      faq: [
+        {
+          question: `Как проходит подъём на гору Моисея из Дахаба?`,
+          answer: `Выезд из отеля около 22:00, подъём с гидом занимает примерно 3 часа, рассвет встречаем на вершине (2285 м). Затем посещаем монастырь Святой Екатерины и к полудню возвращаемся в Дахаб.
+
+Возьмите тёплую одежду и удобную обувь: зимой ночью бывает около нуля. Подробнее: [экскурсия на гору Моисея](trip:mosess-mount-from-dahab).`,
+        },
+        {
+          question: `Можно ли посетить монастырь Святой Екатерины без подъёма на гору?`,
+          answer: `Да, есть дневная [экскурсия в монастырь Святой Екатерины](trip:the-monastery-of-st-catherine-and-the-city-of-dahab-from-dahab) с обедом и свободным временем в Дахабе.
+
+Плечи и колени должны быть закрыты. В дни больших христианских праздников монастырь закрыт.`,
+        },
+        {
+          question: `Как добраться из Дахаба в Петру?`,
+          answer: `На автобусе до Табы (около 130 км), затем на пароме до Акабы в Иордании и дальше в Петру. [Экскурсия в Петру](trip:petra-jordan-day-trip-from-dahab) занимает один долгий день.
+
+В цену входят паром, сбор за иорданскую визу, входной билет, обед и русскоязычный гид. Выезд из отеля около 02:30. Нужен загранпаспорт; правила въезда в Иорданию зависят от гражданства.`,
+        },
+        {
+          question: `Можно ли поехать на экскурсию из Дахаба в Каир на один день?`,
+          answer: `Да, [на самолёте](trip:cairo-by-flight-over-day-from-dahab) с вылетом из Шарм эль Шейха. Выезд из отеля в 02:00–03:00, возвращение около 22:00.
+
+Если хотите увидеть и Александрию, выберите [тур на 2 дня на автобусе](trip:2-day-cairo-alexandria-tour-by-bus-from-dahab).`,
+        },
+        {
+          question: `Нужна ли виза для экскурсий из Дахаба?`,
+          answer: `Для экскурсий по Дахабу и поездки в монастырь Святой Екатерины достаточно бесплатного синайского штампа. Для Каира и Луксора нужна полная египетская виза.
+
+Для Петры платная египетская виза обычно не нужна, но нужно учитывать правила въезда в Иорданию и возвращения в Египет для вашего гражданства.`,
+        },
+        {
+          question: `Нужно ли платить заранее?`,
+          answer: `Большинство экскурсий оплачивается в день поездки. Экскурсии на самолёте в Каир и Луксор нужно оплатить полностью не позднее чем за 3 дня.`,
+        },
+        {
+          question: `Какая у вас политика отмены?`,
+          answer: `Большинство экскурсий можно отменить бесплатно за 12 часов до начала. Для туров с перелётом, поездок в другие страны и индивидуальных экскурсий — за 48 часов.`,
+        },
+      ],
+    },
+  },
 };
 
 export const getPageIntro = ({
@@ -749,7 +803,7 @@ export const getPageIntro = ({
 }): string => {
   const page = PAGE_INTROS[slug as PageSlug];
   if (!page) return "";
-  return page[locale as ContentLocale] || page.en;
+  return page[locale as ContentLocale] || page.en || "";
 };
 
 export const getPageExtraContent = ({

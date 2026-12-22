@@ -17,6 +17,8 @@ export type FaqEntry = {
 
 export type DestinationSeoConfig = {
   slug: string;
+  /** Locales this config applies to. Omitted = all. Other locales keep the generic page (JSON-LD and trip order included). */
+  locales?: readonly SeoLocale[];
 
   meta?: Localized<{ title: string; description: string; h1: string }>;
 
@@ -38,5 +40,7 @@ export type DestinationSeoConfig = {
     priority?: string[];
     off?: string[];
     hidden?: string[];
+    /** Trips moved to the end of the "Recommended" order (before off-season trips). No badge. */
+    last?: string[];
   };
 };

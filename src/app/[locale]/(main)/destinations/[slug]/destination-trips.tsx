@@ -35,6 +35,8 @@ interface DestinationTripsProps {
   priority?: readonly string[];
   /** Out-of-season trips: badge on the card, sorted last in "Default / Recommended". */
   offSlugs?: readonly string[];
+  /** Trips moved to the end of "Default / Recommended" (before off-season trips), without a badge. */
+  lastSlugs?: readonly string[];
   /** Trip-type chips moved to the end of the filter row (English names). */
   lastTripTypes?: readonly string[];
 }
@@ -44,6 +46,7 @@ export function DestinationTrips({
   locale,
   priority,
   offSlugs,
+  lastSlugs,
   lastTripTypes,
 }: DestinationTripsProps) {
   const t = useTranslations("DestinationTripsPage");
@@ -93,11 +96,11 @@ export function DestinationTrips({
     if (sortOption === "private-vip" || sortOption === "group") {
       return sortRecommendedTours(filteredTrips.filter((trip) =>
         sortOption === "private-vip" ? trip.eligiblePrivateVip : trip.eligibleGroup,
-      ), { priority, off: offSlugs });
+      ), { priority, off: offSlugs, last: lastSlugs });
     }
 
     if (sortOption === "recommended") {
-      return sortRecommendedTours(filteredTrips, { priority, off: offSlugs });
+      return sortRecommendedTours(filteredTrips, { priority, off: offSlugs, last: lastSlugs });
     }
 
     return [...filteredTrips].sort((a, b) => {
@@ -129,7 +132,7 @@ export function DestinationTrips({
           );
       }
     });
-  }, [selectedTypeId, sortOption, trips, priority, offSlugs, locale]);
+  }, [selectedTypeId, sortOption, trips, priority, offSlugs, lastSlugs, locale]);
 
   if (trips.length === 0) {
     return <p className="text-gray-500">{t("noTripsAvailable")}</p>;
