@@ -6,6 +6,7 @@ import type { DestinationSeoConfig } from "./types";
  */
 export const dahab: DestinationSeoConfig = {
   slug: "dahab-day-tours",
+  locales: ["ru"],
 
   meta: {
     ru: {

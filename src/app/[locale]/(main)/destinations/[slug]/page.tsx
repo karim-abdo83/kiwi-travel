@@ -22,7 +22,7 @@ import {
   visibleTrips,
   withCurrentYear,
 } from "@/lib/destination-seo";
-import { sortByPriority } from "@/lib/destination-seo/sort";
+import { sortRecommendedTours } from "@/lib/destination-seo/sort";
 import { nearbyDestinations } from "@/lib/destination-seo/nearby";
 import { getCountrySeoKey } from "@/lib/country-slug";
 import { toPlainText } from "@/lib/destination-seo/rich-text";
@@ -56,7 +56,7 @@ export async function generateMetadata({
 
   const localeAttribute = localeAttributeFactory(locale);
   const name = localeAttribute(destination, "name");
-  const seo = getDestinationSeo(slug);
+  const seo = getDestinationSeo(slug, locale);
   const customMeta = pickLocale(seo?.meta, locale);
 
   const title = customMeta ? withCurrentYear(customMeta.title) : `${name} | Best Trips & Tours`;
@@ -94,7 +94,7 @@ export default async function DestinationTripsPage({
   const baseUrl = SITE_URL;
 
   // --- Per-destination SEO config (texts, order, season). Missing locale → generic template. ---
-  const seo = getDestinationSeo(slug);
+  const seo = getDestinationSeo(slug, locale);
   const customMeta = pickLocale(seo?.meta, locale);
   const customIntro = pickLocale(seo?.intro, locale);
   const customFaq = pickLocale(seo?.faq, locale);
@@ -175,7 +175,7 @@ export default async function DestinationTripsPage({
               "@type": "ItemList",
               name: h1,
               itemListOrder: "https://schema.org/ItemListOrderAscending",
-              itemListElement: sortByPriority(trips, priorityOptions).map(
+              itemListElement: sortRecommendedTours(trips, priorityOptions).map(
                 (trip, index) => ({
                   "@type": "ListItem",
                   position: index + 1,

@@ -14,8 +14,11 @@ const DESTINATION_SEO: Record<string, DestinationSeoConfig> = {
   [dahab.slug]: dahab,
 };
 
-export function getDestinationSeo(slug: string): DestinationSeoConfig | undefined {
-  return DESTINATION_SEO[slug];
+/** Pass `locale` to skip configs that don't apply to that language (see `locales`). */
+export function getDestinationSeo(slug: string, locale?: string): DestinationSeoConfig | undefined {
+  const config = DESTINATION_SEO[slug];
+  if (locale && config?.locales && !config.locales.some((l) => l === locale)) return undefined;
+  return config;
 }
 
 /** Value for the locale, or undefined when that locale has no custom content yet (no fallback to another language). */
