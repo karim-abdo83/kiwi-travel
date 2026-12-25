@@ -14,6 +14,7 @@ const {
   resolveTelegramTarget,
 } = await import("./booking-telegram");
 const { resolveBookingPricing } = await import("./booking-pricing");
+const { groupCardPrice, resolveStandardCardPrice } = await import("../../lib/group-card-price");
 
 const RU_CHAT_ID = "-1001111111111";
 const INTL_CHAT_ID = "-1002222222222";
@@ -379,24 +380,81 @@ test("Private & VIP Package Pricing + Pickup charges keep USD and EUR strictly i
   assert.equal(dePkg.ticketPriceSnapshot?.items[0]?.label, "Gruppe");
 });
 
-test("Legacy Private & VIP partyPricesInCents stays USD and never fakes EUR", () => {
+test("Legacy Private & VIP partyPricesInCents stays USD across card, page, and checkout even if englishAdultTripPriceInCents is set", () => {
   const trip = baseTrip({
     serviceFormat: "private" as const,
-    partyPricesInCents: [15000, 9000, 7000],
+    isVip: true,
+    adultTripPriceInCents: 6000,
+    englishAdultTripPriceInCents: 5500,
+    partyPricesInCents: [6000, 4500, 3500],
   });
+
+  // Card / page header must NOT display €55 EUR when checkout uses USD partyPricesInCents
+  for (const locale of ["en", "de", "ru"] as const) {
+    const card = groupCardPrice(trip, locale);
+    assert.deepEqual(card, { kind: "price", currency: "USD", cents: 6000 });
+  }
+
   const pricing = resolveBookingPricing(
     trip,
     baseBookingInput({
       bookingLocale: "en",
       pricingLocale: "en",
-      adultsCount: 2,
+      adultsCount: 1,
       childrenCount: 0,
       infantsCount: 0,
     }),
     "en",
   );
   assert.equal(pricing.bookingCurrency, "USD");
-  assert.equal(pricing.totalPriceInCents, 18000);
+  assert.equal(pricing.totalPriceInCents, 6000);
+});
+
+test("Card price matches checkout EUR for ticketPricing.enDe and USD when EN EUR price is missing", () => {
+  const fixedCatId = "33333333-3333-4333-8333-333333333333";
+  const eurFixedPlanTrip = baseTrip({
+    serviceFormat: "group" as const,
+    englishAdultTripPriceInCents: null,
+    ticketPricing: {
+      enDe: {
+        currency: "EUR" as const,
+        capacity: 10,
+        categories: [
+          {
+            id: fixedCatId,
+            labels: { en: "Adult", de: "Erwachsener" },
+            minAge: 12,
+            maxAge: null,
+            countsForPricing: true,
+            countsForCapacity: true,
+            rate: { kind: "fixed" as const, price: 75 },
+          },
+        ],
+      },
+    },
+  });
+  assert.deepEqual(resolveStandardCardPrice(eurFixedPlanTrip, "en"), {
+    currency: "EUR",
+    cents: 7500,
+  });
+  assert.deepEqual(resolveStandardCardPrice(eurFixedPlanTrip, "de"), {
+    currency: "EUR",
+    cents: 7500,
+  });
+
+  const missingEurStandardTrip = baseTrip({
+    serviceFormat: "group" as const,
+    adultTripPriceInCents: 3100,
+    englishAdultTripPriceInCents: null,
+  });
+  assert.deepEqual(resolveStandardCardPrice(missingEurStandardTrip, "en"), {
+    currency: "USD",
+    cents: 3100,
+  });
+  assert.deepEqual(resolveStandardCardPrice(missingEurStandardTrip, "de"), {
+    currency: "USD",
+    cents: 3100,
+  });
 });
 
 test("Missing locale, missing Chat ID, or duplicate Chat IDs fail closed without wrong-group delivery", async () => {

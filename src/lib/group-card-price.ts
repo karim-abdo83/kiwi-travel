@@ -1,5 +1,5 @@
 import { privateToursEnabled } from "./private-tours";
-import { ticketPlanForLocale, type GroupPackage, type TicketPricing } from "./ticket-pricing";
+import { ticketPlanForLocale, type GroupPackage, type TicketPlan, type TicketPricing } from "./ticket-pricing";
 
 export type CardPricing = {
   serviceFormat: "group" | "private" | null;
@@ -33,18 +33,79 @@ export function groupPackageForLocale(trip: CardPricing, locale: string): GroupP
   };
 }
 
+export function minimumTicketPlanPriceInCents(plan: TicketPlan): number | null {
+  let minCents = Infinity;
+  for (const category of plan.categories) {
+    if (category.rate.kind === "fixed") {
+      const cents = Math.round(category.rate.price * 100);
+      if (cents > 0 && cents < minCents) minCents = cents;
+    } else if (category.rate.kind === "tiered") {
+      for (let i = 0; i < category.rate.prices.length; i += 1) {
+        const cents = Math.round(category.rate.prices[i]! * 100) * (i + 1);
+        if (cents > 0 && cents < minCents) minCents = cents;
+      }
+    }
+  }
+  return Number.isFinite(minCents) && minCents > 0 ? minCents : null;
+}
+
 export function groupCardPrice(trip: CardPricing, locale: string) {
   if (!isPrivateTourPricing(trip)) return null;
   if (trip.manualQuote) return { kind: "quote" } as const;
 
   const plan = ticketPlanForLocale(trip.ticketPricing, locale);
-  const groupPriced = trip.ticketPricing?.package || (plan
-    ? plan.categories.some(({ rate }) => rate.kind === "tiered")
-    : trip.partyPricesInCents.length > 0);
+  const usesLegacyPartyPrices =
+    !trip.ticketPricing?.package && !plan && trip.partyPricesInCents.length > 0;
+  if (usesLegacyPartyPrices) {
+    // Legacy partyPricesInCents are USD cents per person; match checkout/server USD currency.
+    const minGroupCents = Math.min(
+      ...trip.partyPricesInCents.map(
+        (perPersonCents, index) => perPersonCents * (index + 1),
+      ),
+    );
+    return Number.isSafeInteger(minGroupCents) && minGroupCents > 0
+      ? ({ kind: "price", currency: "USD", cents: minGroupCents } as const)
+      : ({ kind: "quote" } as const);
+  }
+
+  const groupPriced = trip.ticketPricing?.package ||
+    Boolean(plan?.categories.some(({ rate }) => rate.kind === "tiered"));
   if (!groupPriced) return null;
 
   const base = configuredPrivateBasePrice(trip, locale);
-  return base ? { kind: "price", ...base } as const : { kind: "quote" } as const;
+  if (base && (!plan || base.currency === plan.currency)) {
+    return { kind: "price", ...base } as const;
+  }
+  if (!trip.ticketPricing?.package && plan) {
+    const minPlanCents = minimumTicketPlanPriceInCents(plan);
+    if (minPlanCents !== null) {
+      return { kind: "price", currency: plan.currency, cents: minPlanCents } as const;
+    }
+  }
+  return { kind: "quote" } as const;
+}
+
+export function resolveStandardCardPrice(trip: CardPricing, locale: string) {
+  const plan = ticketPlanForLocale(trip.ticketPricing, locale);
+  if (plan) {
+    const usesEur = plan.currency === "EUR";
+    const configuredCents = usesEur
+      ? trip.englishAdultTripPriceInCents
+      : trip.adultTripPriceInCents;
+    const cents =
+      configuredCents !== null && Number.isSafeInteger(configuredCents) && configuredCents > 0
+        ? configuredCents
+        : minimumTicketPlanPriceInCents(plan) ?? trip.adultTripPriceInCents;
+    return { currency: plan.currency, cents } as const;
+  }
+
+  const eur =
+    (locale === "en" || locale === "de") &&
+    trip.englishAdultTripPriceInCents !== null;
+  const cents = eur
+    ? trip.englishAdultTripPriceInCents!
+    : trip.adultTripPriceInCents;
+  return { currency: eur ? "EUR" : "USD", cents } as const;
 }
 
 export function groupCardPriceLabel(price: Extract<NonNullable<ReturnType<typeof groupCardPrice>>, { kind: "price" }>, locale: string) {

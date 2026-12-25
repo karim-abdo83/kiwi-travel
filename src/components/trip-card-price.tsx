@@ -1,4 +1,9 @@
-import { groupCardPrice, groupCardPriceLabel, type CardPricing } from "@/lib/group-card-price";
+import {
+  groupCardPrice,
+  groupCardPriceLabel,
+  resolveStandardCardPrice,
+  type CardPricing,
+} from "@/lib/group-card-price";
 import { quoteLabel } from "@/lib/private-tours";
 import { TripPrice } from "./trip-price";
 
@@ -14,9 +19,9 @@ export function TripCardPrice({
     return <span className="text-lg font-bold text-black dark:text-white">{quoteLabel(locale)}</span>;
   }
 
-  const eur = group?.currency === "EUR" ||
-    (!group && (locale === "en" || locale === "de") && trip.englishAdultTripPriceInCents !== null);
-  const cents = group?.cents ?? (eur ? trip.englishAdultTripPriceInCents! : trip.adultTripPriceInCents);
+  const standard = group ? null : resolveStandardCardPrice(trip, locale);
+  const currency = group?.currency ?? standard!.currency;
+  const cents = group?.cents ?? standard!.cents;
   const original = trip.originalAdultTripPriceInCents;
   const reference = cents > 0 && original !== null && Number.isSafeInteger(original) && original > cents
     ? original / 100
@@ -26,7 +31,7 @@ export function TripCardPrice({
     <>
       <TripPrice
         className="text-black dark:text-white"
-        currency={eur ? "€" : "$"}
+        currency={currency === "EUR" ? "€" : "$"}
         salePrice={cents / 100}
         originalPrice={reference}
         saleLabel={group ? groupCardPriceLabel(group, locale) : undefined}
