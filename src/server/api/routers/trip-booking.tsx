@@ -218,26 +218,6 @@ export const tripBookingRouter = createTRPCRouter({
       const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
         resolveBookingPricing(trip, input, pricingLocale, options);
 
-      const existingBooking = await ctx.db.query.tripBooking.findFirst({
-        columns: {
-          id: true,
-        },
-        where: ({ userId, tripId, status, bookingDate }, { eq, and }) =>
-          and(
-            eq(userId, ctx.userId),
-            eq(tripId, input.tripId),
-            eq(bookingDate, input.date),
-            inArray(status, ["pending", "accepted"]),
-          ),
-      });
-
-      if (existingBooking) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: t("existingBookingError"),
-        });
-      }
-
       const user = (await currentUser())!;
 
       const [createdBooking] = await ctx.db
