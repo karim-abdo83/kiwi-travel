@@ -73,6 +73,7 @@ interface BookingFormProps {
   reviewsCount: number;
   reviewsValue: number;
   adultPrice: number;
+  standardCurrency?: "USD" | "EUR";
   groupStartingPrice: ReturnType<typeof groupCardPrice>;
   groupPackage?: GroupPackage;
   availablePickupAreas: PickupOption[];
@@ -93,6 +94,7 @@ const BookingForm = ({
   reviewsCount,
   reviewsValue,
   adultPrice,
+  standardCurrency,
   groupStartingPrice,
   groupPackage,
   availablePickupAreas,
@@ -108,6 +110,9 @@ const BookingForm = ({
   const tierPrices = privateToursEnabled ? partyPrices : [];
   const minimumTierPrice = tierPrices.length ? Math.min(...tierPrices) / 100 : undefined;
   const { isSignedIn, isLoaded } = useAuth();
+  const resolvedStandardCurrency =
+    standardCurrency ?? (locale === "en" || locale === "de" ? "EUR" : "USD");
+  const resolvedStandardSymbol = resolvedStandardCurrency === "EUR" ? "€" : "$";
   const mappedDays = availableDays.map((item) => days.indexOf(item));
 
   // const {mutate: testMutate} = api.tripBooking.testEmail.useMutation({
@@ -135,7 +140,7 @@ const BookingForm = ({
                 <div className="flex items-center justify-between">
                   <span className="text-md font-semibold text-gray-500">{t("perPerson")}</span>
                   <TripPrice
-                    currency={minimumTierPrice === undefined && (locale === "en" || locale === "de") ? "€" : "$"}
+                    currency={minimumTierPrice === undefined ? resolvedStandardSymbol : "$"}
                     salePrice={minimumTierPrice ?? adultPrice}
                     originalPrice={minimumTierPrice === undefined ? originalPrice : null}
                     align="end"
@@ -149,7 +154,7 @@ const BookingForm = ({
                     {t("perChild")} ({childAge})
                   </span>
                   <span className="text-lg font-semibold text-primary">
-                    {locale === "en" || locale === "de" ? "€" : "$"}
+                    {resolvedStandardSymbol}
                     {childPrice}
                   </span>
                 </div>
@@ -204,6 +209,7 @@ const BookingForm = ({
             confirmation={confirmation}
             mappedDays={mappedDays}
             adultPrice={adultPrice}
+            standardCurrency={resolvedStandardCurrency}
             childPrice={childPrice}
             childAge={childAge}
             infantAge={infantAge}
@@ -315,6 +321,7 @@ interface BookingSubmitDialog {
   mappedDays: number[];
   tripId: number;
   adultPrice: number;
+  standardCurrency: "USD" | "EUR";
   childAge: string;
   infantAge: string;
   childPrice: number | null;
@@ -331,6 +338,7 @@ const BookingSubmitDialog = ({
   mappedDays,
   tripId,
   adultPrice,
+  standardCurrency,
   childPrice,
   childAge,
   infantAge,
@@ -418,7 +426,7 @@ const BookingSubmitDialog = ({
   const adultTotal = adultUnit * adults;
   const childTotal = childUnit * children;
   const totalPrice = (adultTotal + childTotal).toFixed(2);
-  const currencySymbol = partyPrices.length === 0 && (locale === "en" || locale === "de") ? "€" : "$";
+  const currencySymbol = partyPrices.length === 0 && standardCurrency === "EUR" ? "€" : "$";
   const expectedGroupTotal = typeof groupTotal === "number" && groupPackage
     ? { cents: groupTotal, currency: groupPackage.currency } : undefined;
 
@@ -461,18 +469,20 @@ const BookingSubmitDialog = ({
       return;
     }
 
+    const bookingLocale = locale as "en" | "ru" | "de" | "tr";
     createBooking({
       ...data,
       date: format(data.date, "yyyy-MM-dd"),
       tripId,
       email: data.email || "",
       attribution: serializeAttribution(),
-      ...(pickup ? { pickupDestinationId: pickup.destinationId, expectedPickupTotal, pricingLocale: locale as "en" | "ru" | "de" | "tr" } : {}),
-      ...(expectedGroupTotal ? { expectedTicketTotal: expectedGroupTotal, pricingLocale: locale as "ru" | "en" | "de" | "tr" } : {}),
+      bookingLocale,
+      pricingLocale: bookingLocale,
+      ...(pickup ? { pickupDestinationId: pickup.destinationId, expectedPickupTotal } : {}),
+      ...(expectedGroupTotal ? { expectedTicketTotal: expectedGroupTotal } : {}),
       ...(ticketQuote ? {
         ticketSelection,
         expectedTicketTotal: { currency: ticketQuote.currency, cents: ticketQuote.totalPriceInCents },
-        pricingLocale: locale as "ru" | "en" | "de",
         adultsCount: ticketQuote.people,
         childrenCount: 0,
         infantsCount: 0,

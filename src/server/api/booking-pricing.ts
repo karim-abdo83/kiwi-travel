@@ -12,7 +12,7 @@ export function resolveBookingPricing(
   locale: string,
   options: PickupOption[] = [],
 ) {
-  const pricingLocale = input.pricingLocale ?? locale;
+  const pricingLocale = input.bookingLocale ?? input.pricingLocale ?? locale;
   const plan = ticketPlanForLocale(trip.ticketPricing, pricingLocale);
   const group = groupPackageForLocale(trip, pricingLocale);
   const ticketPriceSnapshot = plan && input.ticketSelection
@@ -41,7 +41,12 @@ export function resolveBookingPricing(
     throw new TRPCError({ code: "CONFLICT", message: "The group price has changed. Refresh the page and check the new total." });
   }
   const currency = pickupCurrency(pricingLocale);
-  const adultBase = options.length && currency === "EUR" ? trip.englishAdultTripPriceInCents : trip.adultTripPriceInCents;
+  const usesEnglishAdultPrice =
+    currency === "EUR" && trip.englishAdultTripPriceInCents !== null;
+  const adultBase =
+    currency === "EUR"
+      ? trip.englishAdultTripPriceInCents
+      : trip.adultTripPriceInCents;
   if (options.length && (!plan && !group && (adultBase === null || currency === "EUR" && tier !== undefined))) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Pickup pricing is unavailable in this currency." });
   }
@@ -49,7 +54,10 @@ export function resolveBookingPricing(
   const childUnitPrice = groupTotal === undefined ? tier ?? trip.childTripPriceInCents : adultUnitPrice;
   const totalPriceInCents = ticketPriceSnapshot?.totalPriceInCents ?? groupTotal ??
     (adultUnitPrice * input.adultsCount + childUnitPrice * input.childrenCount);
-  const bookingCurrency = ticketPriceSnapshot?.currency ?? group?.currency ?? (options.length ? currency : "USD");
+  const standardCurrency: "USD" | "EUR" =
+    tier !== undefined ? "USD" : usesEnglishAdultPrice ? "EUR" : "USD";
+  const bookingCurrency =
+    ticketPriceSnapshot?.currency ?? group?.currency ?? standardCurrency;
   const option = options.find(({ destinationId }) => destinationId === input.pickupDestinationId);
   const pickupSnapshot = option ? {
     destinationId: option.destinationId, label: option.label,

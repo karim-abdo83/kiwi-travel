@@ -180,10 +180,15 @@ export default async function TripDetailsPage({
   }
 
   const similarTrips = await api.trip.similar({ tripId: trip.id, locale });
-  const localizedAdultPriceInCents =
-    locale === "en" || locale === "de"
-      ? (trip.englishAdultTripPriceInCents ?? trip.adultTripPriceInCents)
-      : trip.adultTripPriceInCents;
+  const usesEnglishAdultPrice =
+    (locale === "en" || locale === "de") &&
+    trip.englishAdultTripPriceInCents !== null;
+  const localizedAdultPriceInCents = usesEnglishAdultPrice
+    ? trip.englishAdultTripPriceInCents!
+    : trip.adultTripPriceInCents;
+  const standardCurrency: "USD" | "EUR" = usesEnglishAdultPrice
+    ? "EUR"
+    : "USD";
   const adultPrice = localizedAdultPriceInCents / 100;
   const originalPrice =
     locale === "en" ||
@@ -529,6 +534,7 @@ export default async function TripDetailsPage({
                 availableDays={trip.availableDays}
                 tripId={trip.id}
                 adultPrice={adultPrice}
+                standardCurrency={standardCurrency}
                 groupStartingPrice={groupStartingPrice}
                 groupPackage={groupPackage}
                 availablePickupAreas={availablePickupAreas}
@@ -616,6 +622,7 @@ export default async function TripDetailsPage({
               availableDays={trip.availableDays}
               tripId={trip.id}
               adultPrice={adultPrice}
+              standardCurrency={standardCurrency}
               groupStartingPrice={groupStartingPrice}
               groupPackage={groupPackage}
               availablePickupAreas={availablePickupAreas}

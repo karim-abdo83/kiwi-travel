@@ -1,7 +1,14 @@
 import { bookingCanBeDeleted, deleteBookingRequests } from "@/server/api/delete-booking-requests";
-import { pickupOptions, pickupLabels, type PickupSnapshot } from "@/lib/pickup-pricing";
+import { pickupOptions, pickupLabels } from "@/lib/pickup-pricing";
 import { privateToursEnabled } from "@/lib/private-tours";
 import { resolveBookingPricing } from "@/server/api/booking-pricing";
+import {
+  buildBookingDoneTelegramMessage,
+  buildBookingTelegramMessage,
+  dispatchBookingTelegramNotification,
+  resolveAuthoritativeBookingLocale,
+  resolveStoredBookingLocale,
+} from "@/server/api/booking-telegram";
 import { mainImage } from "@/lib/utils";
 import {
   confirmNotification,
@@ -37,10 +44,22 @@ const emailTransporter = nodemailer.createTransport({
   },
 });
 
-function pickupTelegramLine(pickup: PickupSnapshot | null, locale: "ru" | "en") {
-  if (!pickup) return "";
-  const label = pickup.label.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  return `\n📍 <b>${pickupLabels(locale).area}:</b> ${label} (${(pickup.feeInCents / 100).toFixed(2)} ${pickup.currency})`;
+function telegramConfigFromEnv() {
+  return {
+    botToken: env.TELEGRAM_BOT_TOKEN,
+    ruChatId: env.TELEGRAM_RU_CHAT_ID,
+    legacyAdminChatId: env.TELEGRAM_ADMIN_CHAT_ID,
+    internationalChatId: env.TELEGRAM_INTERNATIONAL_CHAT_ID,
+    legacyEnglishChatId: env.TELEGRAM_ENGLISH_BOOKINGS_CHAT_ID,
+  };
+}
+
+function areBookingNotificationsDisabled() {
+  return (
+    process.env.KIWI_DISABLE_BOOKING_NOTIFICATIONS === "true" ||
+    process.env.KIWI_PREVIEW === "true" ||
+    process.env.VERCEL_ENV === "preview"
+  );
 }
 
 export const tripBookingRouter = createTRPCRouter({
@@ -149,8 +168,17 @@ export const tripBookingRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const t = await getTranslations("TripDetailsPage.bookingForm");
-      const locale = await getLocale();
+      const bookingLocale = resolveAuthoritativeBookingLocale({
+        bookingLocale: input.bookingLocale,
+        pricingLocale: input.pricingLocale,
+        referer: ctx.headers.get("referer"),
+        attribution: input.attribution,
+      });
+      const translationLocale = bookingLocale ?? (await getLocale());
+      const t = await getTranslations({
+        locale: translationLocale,
+        namespace: "TripDetailsPage.bookingForm",
+      });
 
       const trip = await ctx.db.query.trip.findFirst({
         columns: {
@@ -158,6 +186,7 @@ export const tripBookingRouter = createTRPCRouter({
           slug: true,
           titleRu: true,
           titleEn: true,
+          titleDe: true,
           adultTripPriceInCents: true,
           childTripPriceInCents: true,
           isConfirmationRequired: true,
@@ -182,11 +211,12 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const pricingLocale = input.pricingLocale ?? locale;
+      const pricingLocale =
+        input.bookingLocale ?? input.pricingLocale ?? translationLocale;
       const options = privateToursEnabled && (trip.serviceFormat === "private" || trip.isVip)
         ? pickupOptions(trip.destination, trip.pickupAreas, pricingLocale) : [];
       const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
-        resolveBookingPricing(trip, input, locale, options);
+        resolveBookingPricing(trip, input, pricingLocale, options);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -237,57 +267,51 @@ export const tripBookingRouter = createTRPCRouter({
         .returning({ id: tripBooking.id });
 
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/dashboard/bookings`;
-      const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
 
-      const telegramTotal = totalPriceInCents / 100;
-      const currencySymbol = bookingCurrency === "EUR" ? "€" : "$";
-
-      const russianTelegramMessage = `🧾 <b>Новая бронь</b>
-🆔 <b>Trip ID:</b> ${input.tripId}
-👤 <b>Клиент:</b> ${input.name || user.firstName || "Guest"}
-📧 <b>Email:</b> ${user.emailAddresses[0]?.emailAddress || "Не указан"}
-📞 <b>Телефон:</b> ${input.phone}
-🏨 <b>Отель:</b> ${input.hotelNameAddress || "Не указан"}
-🚪 <b>Номер комнаты:</b> ${input.roomNumberOrSpecialRequests || "Не указан"}
-🎫 <b>Тур:</b> ${trip.titleRu || trip.titleEn}
-📅 <b>Дата:</b> ${input.date}
-👨 <b>Взрослые:</b> ${input.adultsCount}
-👧 <b>Дети:</b> ${input.childrenCount}
-👶 <b>Младенцы:</b> ${input.infantsCount}
-💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "ru")}
-💳 <b>Оплата:</b> Наличные
-🔗 <a href="${bookingLink}">Открыть в админке</a>
-🌍 <a href="${tripLink}">Ссылка на тур</a>`;
-
-      const englishTelegramMessage = `🧾 <b>New booking</b>
-🆔 <b>Booking ID:</b> ${createdBooking!.id}
-🎟️ <b>Trip ID:</b> ${input.tripId}
-👤 <b>Client:</b> ${input.name || user.firstName || "Guest"}
-📧 <b>Email:</b> ${user.emailAddresses[0]?.emailAddress || "Not provided"}
-📞 <b>Phone:</b> ${input.phone}
-🏨 <b>Hotel:</b> ${input.hotelNameAddress || "Not provided"}
-🚪 <b>Room / Special Requests:</b> ${input.roomNumberOrSpecialRequests || "Not provided"}
-🎫 <b>Trip:</b> ${trip.titleEn || trip.titleRu}
-📅 <b>Date:</b> ${input.date}
-👨 <b>Adults:</b> ${input.adultsCount}
-👧 <b>Children:</b> ${input.childrenCount}
-👶 <b>Infants:</b> ${input.infantsCount}
-💰 <b>Total:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "en")}
-💳 <b>Payment:</b> Cash
-🔗 <a href="${bookingLink}">Open in dashboard</a>
-🌍 <a href="${tripLink}">Trip link</a>`;
-
-      await sendBookingTelegramNotification({
-        locale,
-        russianMessage: russianTelegramMessage,
-        englishMessage: englishTelegramMessage,
+      await dispatchBookingTelegramNotification({
+        locale: bookingLocale,
+        message: bookingLocale
+          ? buildBookingTelegramMessage({
+              locale: bookingLocale,
+              bookingId: createdBooking!.id,
+              tripId: input.tripId,
+              tripSlug: trip.slug,
+              tripTitleRu: trip.titleRu,
+              tripTitleEn: trip.titleEn,
+              tripTitleDe: trip.titleDe,
+              customerName: input.name || user.firstName || "Guest",
+              customerEmail: user.emailAddresses[0]?.emailAddress || "",
+              customerPhone: input.phone,
+              hotelNameAddress: input.hotelNameAddress,
+              roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
+              bookingDate: input.date,
+              adultsCount: ticketPeople ?? input.adultsCount,
+              childrenCount: ticketPeople === undefined ? input.childrenCount : 0,
+              infantsCount: ticketPeople === undefined ? input.infantsCount : 0,
+              totalPriceInCents,
+              currency: bookingCurrency,
+              pickupSnapshot,
+              appUrl: env.NEXT_PUBLIC_APP_URL,
+            })
+          : "",
+        config: telegramConfigFromEnv(),
+        notificationsDisabled: areBookingNotificationsDisabled(),
       });
 
-      const tEmail = await getTranslations("General.bookingEmail.new");
+      const tEmail = await getTranslations({
+        locale: translationLocale,
+        namespace: "General.bookingEmail.new",
+      });
       // Calculate totals for email
       const totalPeople =
         input.adultsCount + input.childrenCount + input.infantsCount;
       const emailTotal = totalPriceInCents / 100;
+      const emailTripTitle =
+        translationLocale === "ru"
+          ? trip.titleRu || trip.titleEn
+          : translationLocale === "de"
+            ? trip.titleDe || trip.titleEn
+            : trip.titleEn;
 
       const emailHtml = await render(
         <BookingEmail
@@ -310,8 +334,8 @@ export const tripBookingRouter = createTRPCRouter({
             totalAmount: emailTotal,
             currency: bookingCurrency,
             pickup: pickupSnapshot,
-            pickupLabels: pickupLabels(locale),
-            tripTitle: trip.titleEn,
+            pickupLabels: pickupLabels(translationLocale),
+            tripTitle: emailTripTitle,
             hotelNameAddress: input.hotelNameAddress,
             roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
             additionalNotes: "",
@@ -343,8 +367,17 @@ export const tripBookingRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const t = await getTranslations("TripDetailsPage.bookingForm");
-      const locale = await getLocale();
+      const bookingLocale = resolveAuthoritativeBookingLocale({
+        bookingLocale: input.bookingLocale,
+        pricingLocale: input.pricingLocale,
+        referer: ctx.headers.get("referer"),
+        attribution: input.attribution,
+      });
+      const translationLocale = bookingLocale ?? (await getLocale());
+      const t = await getTranslations({
+        locale: translationLocale,
+        namespace: "TripDetailsPage.bookingForm",
+      });
 
       const trip = await ctx.db.query.trip.findFirst({
         columns: {
@@ -352,6 +385,7 @@ export const tripBookingRouter = createTRPCRouter({
           slug: true,
           titleRu: true,
           titleEn: true,
+          titleDe: true,
           adultTripPriceInCents: true,
           childTripPriceInCents: true,
           isConfirmationRequired: true,
@@ -376,11 +410,12 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const pricingLocale = input.pricingLocale ?? locale;
+      const pricingLocale =
+        input.bookingLocale ?? input.pricingLocale ?? translationLocale;
       const options = privateToursEnabled && (trip.serviceFormat === "private" || trip.isVip)
         ? pickupOptions(trip.destination, trip.pickupAreas, pricingLocale) : [];
       const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
-        resolveBookingPricing(trip, input, locale, options);
+        resolveBookingPricing(trip, input, pricingLocale, options);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
         columns: {
@@ -425,58 +460,52 @@ export const tripBookingRouter = createTRPCRouter({
         .returning({ id: tripBooking.id });
 
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/dashboard/bookings`;
-      const tripLink = `${env.NEXT_PUBLIC_APP_URL}/trips/${trip.slug}`;
 
-      const telegramTotal = totalPriceInCents / 100;
-      const currencySymbol = bookingCurrency === "EUR" ? "€" : "$";
-
-      const russianTelegramMessage = `🧾 <b>Новая бронь</b>
-🆔 <b>Trip ID:</b> ${input.tripId}
-👤 <b>Клиент:</b> ${input.name || "Guest"}
-📧 <b>Email:</b> ${input.email || "Не указан"}
-📞 <b>Телефон:</b> ${input.phone}
-🏨 <b>Отель:</b> ${input.hotelNameAddress || "Не указан"}
-🚪 <b>Номер комнаты:</b> ${input.roomNumberOrSpecialRequests || "Не указан"}
-🎫 <b>Тур:</b> ${trip.titleRu || trip.titleEn}
-📅 <b>Дата:</b> ${input.date}
-👨 <b>Взрослые:</b> ${input.adultsCount}
-👧 <b>Дети:</b> ${input.childrenCount}
-👶 <b>Младенцы:</b> ${input.infantsCount}
-💰 <b>Сумма:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "ru")}
-💳 <b>Оплата:</b> Наличные
-🔗 <a href="${bookingLink}">Открыть в админке</a>
-🌍 <a href="${tripLink}">Ссылка на тур</a>`;
-
-      const englishTelegramMessage = `🧾 <b>New booking</b>
-🆔 <b>Booking ID:</b> ${createdBooking!.id}
-🎟️ <b>Trip ID:</b> ${input.tripId}
-👤 <b>Client:</b> ${input.name || "Guest"}
-📧 <b>Email:</b> ${input.email || "Not provided"}
-📞 <b>Phone:</b> ${input.phone}
-🏨 <b>Hotel:</b> ${input.hotelNameAddress || "Not provided"}
-🚪 <b>Room / Special Requests:</b> ${input.roomNumberOrSpecialRequests || "Not provided"}
-🎫 <b>Trip:</b> ${trip.titleEn || trip.titleRu}
-📅 <b>Date:</b> ${input.date}
-👨 <b>Adults:</b> ${input.adultsCount}
-👧 <b>Children:</b> ${input.childrenCount}
-👶 <b>Infants:</b> ${input.infantsCount}
-💰 <b>Total:</b> ${currencySymbol}${telegramTotal}${pickupTelegramLine(pickupSnapshot, "en")}
-💳 <b>Payment:</b> Cash
-🔗 <a href="${bookingLink}">Open in dashboard</a>
-🌍 <a href="${tripLink}">Trip link</a>`;
-
-      await sendBookingTelegramNotification({
-        locale,
-        russianMessage: russianTelegramMessage,
-        englishMessage: englishTelegramMessage,
+      await dispatchBookingTelegramNotification({
+        locale: bookingLocale,
+        message: bookingLocale
+          ? buildBookingTelegramMessage({
+              locale: bookingLocale,
+              bookingId: createdBooking!.id,
+              tripId: input.tripId,
+              tripSlug: trip.slug,
+              tripTitleRu: trip.titleRu,
+              tripTitleEn: trip.titleEn,
+              tripTitleDe: trip.titleDe,
+              customerName: input.name || "Guest",
+              customerEmail: input.email || "",
+              customerPhone: input.phone,
+              hotelNameAddress: input.hotelNameAddress,
+              roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
+              bookingDate: input.date,
+              adultsCount: ticketPeople ?? input.adultsCount,
+              childrenCount: ticketPeople === undefined ? input.childrenCount : 0,
+              infantsCount: ticketPeople === undefined ? input.infantsCount : 0,
+              totalPriceInCents,
+              currency: bookingCurrency,
+              pickupSnapshot,
+              appUrl: env.NEXT_PUBLIC_APP_URL,
+            })
+          : "",
+        config: telegramConfigFromEnv(),
+        notificationsDisabled: areBookingNotificationsDisabled(),
       });
 
-      const tEmail = await getTranslations("General.bookingEmail.new");
+      const tEmail = await getTranslations({
+        locale: translationLocale,
+        namespace: "General.bookingEmail.new",
+      });
 
       // Calculate totals for email
       const totalPeople =
         input.adultsCount + input.childrenCount + input.infantsCount;
       const emailTotal = totalPriceInCents / 100;
+      const emailTripTitle =
+        translationLocale === "ru"
+          ? trip.titleRu || trip.titleEn
+          : translationLocale === "de"
+            ? trip.titleDe || trip.titleEn
+            : trip.titleEn;
 
       const emailHtml = await render(
         <BookingEmail
@@ -495,8 +524,8 @@ export const tripBookingRouter = createTRPCRouter({
             totalAmount: emailTotal,
             currency: bookingCurrency,
             pickup: pickupSnapshot,
-            pickupLabels: pickupLabels(locale),
-            tripTitle: trip.titleRu,
+            pickupLabels: pickupLabels(translationLocale),
+            tripTitle: emailTripTitle,
             hotelNameAddress: input.hotelNameAddress,
             roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
             additionalNotes: "",
@@ -776,6 +805,11 @@ export const tripBookingRouter = createTRPCRouter({
             userEmail: true,
             userName: true,
             pickupSnapshot: true,
+            ticketPriceSnapshot: true,
+            lastLandingPage: true,
+            currentLandingPage: true,
+            firstLandingPage: true,
+            originalLandingPage: true,
           },
         });
 
@@ -831,11 +865,20 @@ export const tripBookingRouter = createTRPCRouter({
         to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
       });
-      const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/bookings/${input}`;
 
-      await sendTelegramNotification(
-        `📩 New booking confirmed\n<a href="${bookingLink}">View booking</a>`,
-      );
+      const doneBookingLocale = resolveStoredBookingLocale(notificationBooking);
+      await dispatchBookingTelegramNotification({
+        locale: doneBookingLocale,
+        message: doneBookingLocale
+          ? buildBookingDoneTelegramMessage({
+              bookingId: input,
+              locale: doneBookingLocale,
+              appUrl: env.NEXT_PUBLIC_APP_URL,
+            })
+          : "",
+        config: telegramConfigFromEnv(),
+        notificationsDisabled: areBookingNotificationsDisabled(),
+      });
 
       return {
         message: "booking has been marked as done successfully",
@@ -930,66 +973,5 @@ async function sendEmail({
     } catch (err) {
       console.error("⚠️ Error sending admin copy", err);
     }
-  }
-}
-
-async function sendBookingTelegramNotification({
-  locale,
-  russianMessage,
-  englishMessage,
-}: {
-  locale: string;
-  russianMessage: string;
-  englishMessage: string;
-}) {
-  if (locale === "en" || locale === "de") {
-    const englishChatId = env.TELEGRAM_ENGLISH_BOOKINGS_CHAT_ID;
-
-    if (!englishChatId) {
-      console.error(
-        "❌ TELEGRAM_ENGLISH_BOOKINGS_CHAT_ID is missing; English booking notification was not sent",
-      );
-      return;
-    }
-
-    await sendTelegramNotification(englishMessage, englishChatId);
-    return;
-  }
-
-  await sendTelegramNotification(russianMessage);
-}
-
-async function sendTelegramNotification(
-  message: string,
-  chatId = env.TELEGRAM_ADMIN_CHAT_ID,
-) {
-  if (process.env.KIWI_DISABLE_BOOKING_NOTIFICATIONS === "true" || process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview") return;
-  const token = env.TELEGRAM_BOT_TOKEN;
-
-  if (!token || !chatId) {
-    console.warn("⚠️ Telegram config missing");
-    return;
-  }
-
-  const url = `https://api.telegram.org/bot${token}/sendMessage`;
-
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: message,
-        parse_mode: "HTML",
-      }),
-    });
-
-    if (!res.ok) {
-      console.error("❌ Telegram API error", await res.text());
-    } else {
-      console.log("📨 Sent Telegram message");
-    }
-  } catch (err) {
-    console.error("❌ Telegram fetch error", err);
   }
 }

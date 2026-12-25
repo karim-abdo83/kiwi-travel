@@ -17,9 +17,11 @@ export const env = createEnv({
     EMAIL_SENDING_PASSWORD: z.string(),
     EMAIL_SENDING_HOST: z.string(),
     EMAIL_SENDING_PORT: z.string()  ,
-    TELEGRAM_BOT_TOKEN: z.string(),
-    TELEGRAM_ADMIN_CHAT_ID: z.string(),
+    TELEGRAM_BOT_TOKEN: z.string().optional(),
+    TELEGRAM_ADMIN_CHAT_ID: z.string().optional(),
+    TELEGRAM_RU_CHAT_ID: z.string().optional(),
     TELEGRAM_ENGLISH_BOOKINGS_CHAT_ID: z.string().optional(),
+    TELEGRAM_INTERNATIONAL_CHAT_ID: z.string().optional(),
 
   },
 
@@ -48,8 +50,10 @@ export const env = createEnv({
     EMAIL_SENDING_PORT: process.env.EMAIL_SENDING_PORT,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_ADMIN_CHAT_ID: process.env.TELEGRAM_ADMIN_CHAT_ID,
+    TELEGRAM_RU_CHAT_ID: process.env.TELEGRAM_RU_CHAT_ID,
     TELEGRAM_ENGLISH_BOOKINGS_CHAT_ID:
       process.env.TELEGRAM_ENGLISH_BOOKINGS_CHAT_ID,
+    TELEGRAM_INTERNATIONAL_CHAT_ID: process.env.TELEGRAM_INTERNATIONAL_CHAT_ID,
   },
   /**
    * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially

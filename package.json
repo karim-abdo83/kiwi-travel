@@ -15,6 +15,7 @@
     "preview": "next build && next start",
     "start": "next start",
     "test:attribution": "tsx --test src/lib/attribution-tracking.test.ts",
+    "test:telegram-currency": "tsx --test src/server/api/booking-telegram-currency.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
