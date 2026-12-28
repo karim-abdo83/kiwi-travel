@@ -44,3 +44,20 @@ export function localizedSeo(path: string, locale: string, locales: readonly App
     ...(locale === "de" && !german ? { robots: { index: false, follow: true } } : {}),
   };
 }
+
+export function destinationSeoMetadata(
+  path: string,
+  locale: string,
+  locales: readonly AppLocale[],
+  german: boolean,
+  hasPublishedTours: boolean,
+) {
+  if (!hasPublishedTours || (locale === "de" && !german)) {
+    return {
+      alternates: { canonical: localizedUrl(locale, path) },
+      robots: { index: false, follow: true },
+    };
+  }
+
+  return localizedSeo(path, locale, locales, german);
+}

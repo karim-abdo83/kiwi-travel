@@ -15,7 +15,7 @@ import { notFound } from "next/navigation";
 import {
   SITE_URL,
   availableLocales,
-  localizedSeo,
+  destinationSeoMetadata,
 } from "@/lib/seo/alternates";
 import {
   getDestinationSeo,
@@ -68,9 +68,13 @@ export async function generateMetadata({
     // Custom titles already carry the brand, so skip the layout's "| Karim Tour" template.
     title: customMeta ? { absolute: title } : title,
     description,
-    ...localizedSeo(destinationHref(slug), locale, available, await germanDestinationEligible(slug).catch(() => false)),
-    // No published tours: nothing to index. It comes back on its own with the first one. Same rule as the sitemap.
-    ...(!(await destinationIndexing())(destination.slug) ? { robots: { index: false, follow: true } } : {}),
+    ...destinationSeoMetadata(
+      destinationHref(slug),
+      locale,
+      available,
+      await germanDestinationEligible(slug).catch(() => false),
+      (await destinationIndexing())(destination.slug),
+    ),
     openGraph: {
       title,
       description,
