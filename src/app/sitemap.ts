@@ -1,6 +1,7 @@
 import { findTripSlugTransition, isConsolidatedTripSlug } from "@/lib/seo/slug-redirects";
 import { destinationHref } from "@/lib/destination-url";
 import { privateTourIndexLocales } from "@/lib/seo/private-tour-eligibility";
+import { destinationIndexing } from "@/lib/seo/destination-indexing";
 import { MetadataRoute } from "next";
 import { germanPlaceEligibility, germanStaticEligible } from "@/lib/seo/german-catalog";
 import { germanBlogArticle, germanBlogIndex } from "@/lib/seo/german-content";
@@ -96,7 +97,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const destinations = await api.destination.list({});
     const eligible = await places;
-    const uniqueDestinations = [...new Map(destinations.map((d) => [destinationHref(d.slug), d])).values()]
+    // Same rule as the robots tag of the page: only destinations with published tours.
+    const isIndexable = await destinationIndexing();
+    const uniqueDestinations = [...new Map(destinations.filter((d) => isIndexable(d.slug)).map((d) => [destinationHref(d.slug), d])).values()]
       .filter((d) => VALID_SLUG.test(destinationHref(d.slug).slice("/destinations/".length)));
     destinationEntries = uniqueDestinations.flatMap((d) =>
       localizedEntries(

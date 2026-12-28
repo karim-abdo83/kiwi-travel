@@ -37,6 +37,8 @@ export type DestinationSeoConfig = {
   faq?: Localized<{ title: string; items: FaqEntry[] }>;
 
   trips?: {
+    /** Locales these trip rules apply to. Omitted = all the locales of the config. */
+    locales?: readonly SeoLocale[];
     priority?: string[];
     off?: string[];
     hidden?: string[];

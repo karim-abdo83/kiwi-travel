@@ -1,7 +1,6 @@
 import {
-  groupCardPrice,
   groupCardPriceLabel,
-  resolveStandardCardPrice,
+  resolveCardPrice,
   type CardPricing,
 } from "@/lib/group-card-price";
 import { quoteLabel } from "@/lib/private-tours";
@@ -14,14 +13,12 @@ export function TripCardPrice({
   locale: string;
   perPersonLabel?: string;
 }) {
-  const group = groupCardPrice(trip, locale);
-  if (group?.kind === "quote") {
+  const price = resolveCardPrice(trip, locale);
+  if (price.kind === "quote") {
     return <span className="text-lg font-bold text-black dark:text-white">{quoteLabel(locale)}</span>;
   }
 
-  const standard = group ? null : resolveStandardCardPrice(trip, locale);
-  const currency = group?.currency ?? standard!.currency;
-  const cents = group?.cents ?? standard!.cents;
+  const { currency, cents, perGroup } = price;
   const original = trip.originalAdultTripPriceInCents;
   const reference = cents > 0 && original !== null && Number.isSafeInteger(original) && original > cents
     ? original / 100
@@ -34,9 +31,9 @@ export function TripCardPrice({
         currency={currency === "EUR" ? "€" : "$"}
         salePrice={cents / 100}
         originalPrice={reference}
-        saleLabel={group ? groupCardPriceLabel(group, locale) : undefined}
+        saleLabel={perGroup ? groupCardPriceLabel(price, locale) : undefined}
       />
-      {!group && perPersonLabel && <div className="text-xs text-muted-foreground">{perPersonLabel}</div>}
+      {!perGroup && perPersonLabel && <div className="text-xs text-muted-foreground">{perPersonLabel}</div>}
     </>
   );
 }

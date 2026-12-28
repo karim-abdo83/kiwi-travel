@@ -1,5 +1,6 @@
 import { destinationHref, destinationLookupSlug } from "@/lib/destination-url";
 import { germanDestinationEligible } from "@/lib/seo/german-catalog";
+import { destinationIndexing } from "@/lib/seo/destination-indexing";
 import { Link } from "@/i18n/routing";
 import { localeAttributeFactory } from "@/lib/utils";
 import { privateToursEnabled } from "@/lib/private-tours";
@@ -14,7 +15,7 @@ import { notFound } from "next/navigation";
 import {
   SITE_URL,
   availableLocales,
-  localizedSeo,
+  destinationSeoMetadata,
 } from "@/lib/seo/alternates";
 import {
   getDestinationSeo,
@@ -67,7 +68,13 @@ export async function generateMetadata({
     // Custom titles already carry the brand, so skip the layout's "| Karim Tour" template.
     title: customMeta ? { absolute: title } : title,
     description,
-    ...localizedSeo(destinationHref(slug), locale, available, await germanDestinationEligible(slug).catch(() => false)),
+    ...destinationSeoMetadata(
+      destinationHref(slug),
+      locale,
+      available,
+      await germanDestinationEligible(slug).catch(() => false),
+      (await destinationIndexing())(destination.slug),
+    ),
     openGraph: {
       title,
       description,
