@@ -277,14 +277,17 @@ export default function Footer() {
               <h4 className="mb-2.5 text-sm font-semibold">
                 {t("emailContactsTitle")}
               </h4>
-              <ul className="space-y-2">
+              <ul className="space-y-2.5">
                 {emailContacts.map((item) => (
                   <li key={item.email} className="min-w-0">
+                    <span className="block text-xs text-primary-foreground/90">
+                      {item.label}
+                    </span>
                     <a
                       href={`mailto:${item.email}`}
                       title={item.label}
                       aria-label={`${item.label}: ${item.email}`}
-                      className="inline-flex max-w-full items-center gap-2 text-sm text-[#ff8106] hover:underline md:text-[13px] lg:text-sm"
+                      className="mt-0.5 inline-flex max-w-full items-center gap-2 text-sm text-[#ff8106] hover:underline md:text-[13px] lg:text-sm"
                     >
                       {item.icon}
                       <span className="break-words">{item.email}</span>
