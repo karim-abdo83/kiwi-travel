@@ -477,6 +477,12 @@
         "privacyPolicy": "Политика конфиденциальности",
         "termsOfService": "Условия обслуживания"
       },
+      "emailContactsTitle": "Электронная почта",
+      "emailContacts": {
+        "support": "Поддержка клиентов",
+        "booking": "Вопросы бронирования",
+        "complaints": "Жалобы и предложения"
+      },
       "followUsTitle": "Следите за нами",
       "discoverTheWorld": "Откройте мир с нами",
       "copyright": "Все права защищены."

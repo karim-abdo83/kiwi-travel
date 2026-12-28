@@ -18,6 +18,9 @@ import {
   Phone,
   FacebookIcon,
   X,
+  Headphones,
+  CalendarCheck,
+  MessageSquareWarning,
 } from "lucide-react";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
 interface Social {
@@ -41,6 +44,39 @@ export default function Footer() {
   });
 
   const phones = ["+201003637624", "+905352699881", "+79645056936"];
+
+  const emailContacts = [
+    {
+      email: "support@karimtor.com",
+      label: t("emailContacts.support"),
+      icon: (
+        <Headphones
+          className="h-3.5 w-3.5 shrink-0 text-[#ff8106]"
+          aria-hidden="true"
+        />
+      ),
+    },
+    {
+      email: "booking@karimtor.com",
+      label: t("emailContacts.booking"),
+      icon: (
+        <CalendarCheck
+          className="h-3.5 w-3.5 shrink-0 text-[#ff8106]"
+          aria-hidden="true"
+        />
+      ),
+    },
+    {
+      email: "complaints@karimtor.com",
+      label: t("emailContacts.complaints"),
+      icon: (
+        <MessageSquareWarning
+          className="h-3.5 w-3.5 shrink-0 text-[#ff8106]"
+          aria-hidden="true"
+        />
+      ),
+    },
+  ] as const;
 
   const socials: Social[] = [
     {
@@ -218,7 +254,7 @@ export default function Footer() {
               )}
             </ul>
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="mb-4 text-lg font-semibold">{t("supportTitle")}</h3>
             <ul className="space-y-2">
               <li>
@@ -237,6 +273,29 @@ export default function Footer() {
                 </Link>
               </li>
             </ul>
+
+            <div className="mt-6">
+              <h4 className="mb-2.5 text-sm font-semibold">
+                {t("emailContactsTitle")}
+              </h4>
+              <ul className="space-y-2.5">
+                {emailContacts.map((item) => (
+                  <li key={item.email} className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs text-primary-foreground/80">
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </div>
+                    <a
+                      href={`mailto:${item.email}`}
+                      aria-label={`${item.label}: ${item.email}`}
+                      className="mt-0.5 inline-block max-w-full break-words text-sm text-[#ff8106] hover:underline md:text-[13px] lg:text-sm"
+                    >
+                      {item.email}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
           <div>
             <h3 className="mb-4 text-lg font-semibold">{t("followUsTitle")}</h3>

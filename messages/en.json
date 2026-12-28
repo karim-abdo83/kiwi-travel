@@ -497,6 +497,12 @@
         "privacyPolicy": "Privacy Policy",
         "termsOfService": "Terms of Service"
       },
+      "emailContactsTitle": "Email Contacts",
+      "emailContacts": {
+        "support": "Customer Support",
+        "booking": "Booking Inquiries",
+        "complaints": "Complaints & Feedback"
+      },
       "followUsTitle": "Follow Us",
       "discoverTheWorld": "Discover the world with us",
       "copyright": "All rights reserved."

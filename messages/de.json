@@ -492,6 +492,12 @@
         "privacyPolicy": "Datenschutzerklärung",
         "termsOfService": "Nutzungsbedingungen"
       },
+      "emailContactsTitle": "E-Mail-Kontakt",
+      "emailContacts": {
+        "support": "Kundenservice",
+        "booking": "Buchungsanfragen",
+        "complaints": "Beschwerden und Feedback"
+      },
       "followUsTitle": "Folgen Sie uns",
       "discoverTheWorld": "Entdecken Sie mit uns die Welt",
       "copyright": "Alle Rechte vorbehalten."

@@ -482,6 +482,12 @@
         "privacyPolicy": "Gizlilik Politikası",
         "termsOfService": "Hizmet Şartları"
       },
+      "emailContactsTitle": "E-posta İletişim",
+      "emailContacts": {
+        "support": "Müşteri Desteği",
+        "booking": "Rezervasyon Talepleri",
+        "complaints": "Şikayet ve Geri Bildirim"
+      },
       "followUsTitle": "Bizi Takip Edin",
       "discoverTheWorld": "Bizimle dünyayı keşfedin",
       "copyright": "Tüm hakları saklıdır."
