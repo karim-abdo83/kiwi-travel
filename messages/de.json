@@ -179,6 +179,9 @@
     "featured": "Empfohlen"
   },
   "TripDetailsPage": {
+    "aboutTrip": "Über diesen Ausflug",
+    "faq": "Häufig gestellte Fragen",
+    "otherTrips": "Weitere Ausflüge",
     "tripFeatures": "Leistungen des Ausflugs",
     "amenities": "Ausstattung",
     "tripInformation": "Informationen zum Ausflug",

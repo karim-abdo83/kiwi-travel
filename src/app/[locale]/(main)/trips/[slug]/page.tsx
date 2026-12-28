@@ -1,5 +1,5 @@
 import type { AppLocale } from "@/lib/seo/alternates";
-import { groupCardPrice, groupPackageForLocale } from "@/lib/group-card-price";
+import { groupCardPrice, groupPackageForLocale, resolveStandardCardPrice } from "@/lib/group-card-price";
 import { germanTripPage } from "@/lib/seo/german-content";
 import { AssetGallery } from "@/components/asset-gallery";
 import { TripCardBadge } from "@/components/trip-card-badge";
@@ -44,11 +44,20 @@ import { TrackedContactLink } from "@/components/tracked-contact-link";
 import { Link } from "@/i18n/routing";
 import { getTripSeason, pickLocale, visibleTrips } from "@/lib/destination-seo";
 import { sortByPriority } from "@/lib/destination-seo/sort";
+import { toPlainText } from "@/lib/destination-seo/rich-text";
+import { getTripSeo } from "@/lib/trip-seo";
+import { RichText, RichTextBlocks } from "@/components/rich-text";
 import {
   cleanSchema,
   generateBreadcrumb,
   generateTripSchema,
 } from "../../lib/seo/schemas";
+
+/** Trip SEO content of this language, with the advertised price filled in. */
+function tripSeo(trip: Parameters<typeof resolveStandardCardPrice>[0] & { slug: string }, locale: string) {
+  const { cents, currency } = resolveStandardCardPrice(trip, locale);
+  return getTripSeo(trip.slug, locale, `${currency === "EUR" ? "€" : "$"}${cents / 100}`);
+}
 
 export async function generateMetadata({
   params,
@@ -64,7 +73,8 @@ export async function generateMetadata({
 
   const rawTitle = localeAttribute(trip, "title");
 
-  const title = ensureLengthRange(rawTitle, 50, 65, "Karim Tour");
+  const seo = tripSeo(trip, locale);
+  const title = seo?.title ?? ensureLengthRange(rawTitle, 50, 65, "Karim Tour");
 
   const baseDescription =
     locale === "en"
@@ -116,6 +126,7 @@ export async function generateMetadata({
   ) {
     seoDescription = description;
   }
+  if (seo) seoDescription = seo.description;
 
   return {
     title: {
@@ -152,6 +163,8 @@ export default async function TripDetailsPage({
   const trip = await api.trip.viewBySlug(slug);
 
   if (!trip) notFound();
+
+  const seo = tripSeo(trip, locale);
 
   // Off-season trip: notice plus links to 3 active trips of the same destination (from the destination SEO config).
   const seasonConfig = getTripSeason(trip.destination.slug, trip.slug);
@@ -291,8 +304,26 @@ export default async function TripDetailsPage({
     ]),
   );
 
+  const faqSchema = seo && {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: seo.faq.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: toPlainText(item.answer) },
+    })),
+  };
+
   return (
     <>
+      {faqSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c"),
+          }}
+        />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -338,7 +369,7 @@ export default async function TripDetailsPage({
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <h1 className="line-clamp-2 text-xl font-bold md:line-clamp-none md:text-3xl">
-                {localeAttribute(trip, "title")}
+                {seo?.h1 ?? localeAttribute(trip, "title")}
               </h1>
               <div className="mt-3 flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-muted-foreground" />
@@ -692,6 +723,36 @@ export default async function TripDetailsPage({
             )} */}
           </div>
         </div>
+        {/* Per-trip SEO content (src/lib/trip-seo) */}
+        {seo && (
+          <section className="space-y-8 rounded-lg border border-primary/10 bg-white p-6 shadow-md">
+            <div>
+              <h2 className="mb-4 text-2xl font-semibold">{t("aboutTrip")}</h2>
+              <RichTextBlocks text={seo.about} />
+            </div>
+            <div>
+              <h2 className="mb-4 text-2xl font-semibold">{t("faq")}</h2>
+              <div className="space-y-4">
+                {seo.faq.map((item) => (
+                  <div key={item.question} className="rounded-lg border border-gray-100 bg-gray-50/50 p-4">
+                    <h3 className="mb-2 text-lg font-semibold text-gray-800">{item.question}</h3>
+                    <RichTextBlocks text={item.answer} />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div>
+              <h2 className="mb-4 text-2xl font-semibold">{t("otherTrips")}</h2>
+              <ul className="list-disc space-y-1 pl-5">
+                {seo.related.map(({ slug: relatedSlug, label }) => (
+                  <li key={relatedSlug}>
+                    <RichText text={`[${label}](trip:${relatedSlug})`} strongLinks />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
         <div className="relative flex w-full flex-col rounded-lg bg-gray-50 lg:top-8 lg:flex-row">
           <div className="w-full flex-1">
             <Testimonials tripId={trip.id} />

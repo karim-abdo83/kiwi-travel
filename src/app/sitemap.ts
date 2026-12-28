@@ -40,6 +40,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const places = germanPlaceEligibility().catch(() => undefined);
+  // One query shared by the trip and destination entries.
+  const tripParams = api.trip.listStaticParams();
+  tripParams.catch(() => undefined);
   const staticPages = [
     { path: "", changeFrequency: "daily", priority: 1 },
     { path: "/trips", changeFrequency: "daily", priority: 0.8 },
@@ -75,7 +78,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dynamic: trips (only locales with real content)
   let tripEntries: MetadataRoute.Sitemap = [];
   try {
-    const trips = await api.trip.listStaticParams();
+    const trips = await tripParams;
     tripEntries = trips.filter((t) => !isConsolidatedTripSlug(t.slug) && (VALID_SLUG.test(t.slug) || findTripSlugTransition(t.slug)?.id === t.id)).flatMap((t) =>
       localizedEntries(
         `/trips/${t.slug}`,
@@ -96,7 +99,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const destinations = await api.destination.list({});
     const eligible = await places;
-    const uniqueDestinations = [...new Map(destinations.map((d) => [destinationHref(d.slug), d])).values()]
+    // Destinations without tours are noindex, so they stay out. If the check fails, nothing is filtered.
+    const withTours = await Promise.all([
+      tripParams,
+      api.destination.list({ format: "private-vip" }),
+    ]).then(([trips, mapped]) => new Set([...trips.map((t) => t.destinationId), ...mapped.map((d) => d.id)]))
+      .catch(() => undefined);
+    const uniqueDestinations = [...new Map(destinations.filter((d) => !withTours || withTours.has(d.id)).map((d) => [destinationHref(d.slug), d])).values()]
       .filter((d) => VALID_SLUG.test(destinationHref(d.slug).slice("/destinations/".length)));
     destinationEntries = uniqueDestinations.flatMap((d) =>
       localizedEntries(

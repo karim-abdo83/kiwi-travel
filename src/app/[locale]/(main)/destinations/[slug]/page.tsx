@@ -68,6 +68,8 @@ export async function generateMetadata({
     title: customMeta ? { absolute: title } : title,
     description,
     ...localizedSeo(destinationHref(slug), locale, available, await germanDestinationEligible(slug).catch(() => false)),
+    // No tours yet: nothing to index. It comes back on its own with the first tour.
+    ...(destination.trips.length === 0 ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
       description,

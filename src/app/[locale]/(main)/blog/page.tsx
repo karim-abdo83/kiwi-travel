@@ -59,7 +59,8 @@ export default async function BlogListPage() {
                 </h2>
 
                 <p className="mb-6 line-clamp-3 flex-grow text-gray-600 dark:text-gray-400">
-                  {t(`${slug}.intro`)}
+                  {/* Intros can carry link tags: plain text here */}
+                  {(t.raw(`${slug}.intro`) as string).replace(/<[^>]+>/g, "")}
                 </p>
 
                 <div className="mt-auto flex items-center text-sm font-bold text-primary">

@@ -173,6 +173,9 @@
     "featured": "Öne Çıkan"
   },
   "TripDetailsPage": {
+    "aboutTrip": "Tur hakkında",
+    "faq": "Sıkça sorulan sorular",
+    "otherTrips": "Diğer turlar",
     "tripFeatures": "Tur Özellikleri",
     "amenities": "Olanaklar",
     "tripInformation": "Tur Bilgileri",

@@ -21,4 +21,20 @@ export const hurghada: DestinationSeoConfig = {
       h1: "Hurghada Day Tours & Excursions",
     },
   },
+
+  trips: {
+    locales: ["ru"],
+    priority: [
+      "paradise-island-hula-hula-beach-from-hurghada",
+      "orange-bay-island-tour-from-hurghada",
+      "luxor-overday-from-hurghada",
+      "cairo-grand-museum-pyramids-tour-from-hurghada",
+      "cairo-by-bus-overday-from-hurghada",
+      "cairo-by-flight-over-day-from-hurghada",
+      "quad-safari-in-hurghada",
+      "super-safari-in-hurghada",
+      "luxor-overday-from-hurghada-mini-group",
+      "family-safari-tour-in-hurghada",
+    ],
+  },
 };

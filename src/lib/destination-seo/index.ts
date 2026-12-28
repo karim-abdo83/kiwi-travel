@@ -14,10 +14,13 @@ const DESTINATION_SEO: Record<string, DestinationSeoConfig> = {
   [dahab.slug]: dahab,
 };
 
-/** Pass `locale` to skip configs that don't apply to that language (see `locales`). */
+/** Pass `locale` to skip configs that don't apply to that language (see `locales` and `trips.locales`). */
 export function getDestinationSeo(slug: string, locale?: string): DestinationSeoConfig | undefined {
   const config = DESTINATION_SEO[slug];
   if (locale && config?.locales && !config.locales.some((l) => l === locale)) return undefined;
+  if (locale && config?.trips?.locales && !config.trips.locales.some((l) => l === locale)) {
+    return { ...config, trips: undefined };
+  }
   return config;
 }
 

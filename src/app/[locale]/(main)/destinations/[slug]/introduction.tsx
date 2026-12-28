@@ -192,12 +192,16 @@ export const PAGE_INTROS: Record<
 > = {
   "sharm-el-sheikh-day-tours": {
     de: `Bei Tagesausflügen ab Scharm El-Scheich können Sie Ägypten bequem entdecken. Freuen Sie sich auf Bootsfahrten auf dem Roten Meer, Tauchausflüge, Wüstensafaris auf dem Sinai und Kulturreisen nach Kairo, Luxor, Jerusalem und Petra.`,
-    ru: `Экскурсии из Шарм эль Шейха — это лучший способ открыть для себя Египет ярко и комфортно. Шарм эль Шейх (его также пишут Шарм-эш-Шейх) находится на юге Синая, и отсюда удобно ехать к морю, в пустыню и в другие страны. Мы предлагаем морские прогулки по Красному морю, сафари по Синаю, дайвинг и исторические поездки в Каир, Луксор, Иерусалим и Петру.`,
+    ru: `Экскурсии из Шарм эль Шейха — это лучший способ открыть для себя Египет ярко и комфортно. Шарм эль Шейх (его также пишут Шарм-эш-Шейх) находится на юге Синая, и отсюда удобно ехать к морю, в пустыню и в другие страны. Мы предлагаем морские прогулки по Красному морю, сафари по Синаю, дайвинг и исторические поездки в Каир, Луксор, Иерусалим и Петру.
+
+Чаще всего выбирают [Каир на самолёте](trip:cairo-by-flight-over-day-from-sharm), [Петру](trip:petra-jordan-day-trip-from-sharm), [Белый остров и Рас-Мохаммед](trip:white-island-and-ras-mohamed-boat-tour) и [Цветной каньон](trip:egypt-sinai-colored-canyon-blue-hole-safari).`,
     en: `Sharm El Sheikh Day Tours are the perfect way to explore Egypt in comfort. Enjoy Red Sea cruises, diving, Sinai desert safaris, and cultural trips to Cairo, Luxor, Jerusalem, and Petra.`,
     tr: `Şarm El-Şeyh turları, Mısır’ı konforlu keşfetmenin yoludur. Kızıldeniz tekne turları, dalış, Sina safarileri ve Kahire, Luksor, Kudüs ile Petra gezileri sunuyoruz.`,
   },
   "hurghada-day-tours": {
-    ru: `Экскурсии из Хургады — это возможность увидеть Египет во всём многообразии: от коралловых рифов до древних храмов Луксора и Каира. Вас ждут морские прогулки, сафари и VIP-отдых.`,
+    ru: `Экскурсии из Хургады — это возможность увидеть Египет во всём многообразии: от коралловых рифов до древних храмов Луксора и Каира. Вас ждут морские прогулки, сафари и VIP-отдых.
+
+Для первого раза подойдут [остров Парадайз](trip:paradise-island-hula-hula-beach-from-hurghada), [Оранж Бей](trip:orange-bay-island-tour-from-hurghada), [Луксор с Долиной Царей](trip:luxor-overday-from-hurghada), [Каир и пирамиды](trip:cairo-grand-museum-pyramids-tour-from-hurghada) и [сафари на квадроциклах](trip:quad-safari-in-hurghada).`,
     en: `Hurghada Day Tours offer a mix of Red Sea relaxation and ancient history. Enjoy snorkeling, desert adventures, and unforgettable trips to Luxor and Cairo.`,
     tr: `Hurghada turları, Kızıldeniz ve Antik Mısır tarihini birleştirir. Şnorkel, çöl maceraları ve Luksor ile Kahire'ye unutulmaz geziler sizi bekliyor.`,
   },

@@ -179,6 +179,9 @@
     "featured": "Featured"
   },
   "TripDetailsPage": {
+    "aboutTrip": "About this tour",
+    "faq": "Frequently asked questions",
+    "otherTrips": "Other tours",
     "tripFeatures": "Trip Features",
     "amenities": "Amenities",
     "tripInformation": "Trip Information",

@@ -100,6 +100,14 @@ export default async function BlogPage({
         {chunks}
       </Link>
     ),
+    transferLink: (chunks: React.ReactNode) => (
+      <Link
+        href="/trips/transfer-from-to-airport-sharm-elsheikh"
+        className="font-semibold text-primary hover:underline"
+      >
+        {chunks}
+      </Link>
+    ),
     marsaLink: (chunks: React.ReactNode) => (
       <Link
         href="/destinations/marsa-alam-day-tours"
