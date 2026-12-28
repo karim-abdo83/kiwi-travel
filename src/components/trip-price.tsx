@@ -1,3 +1,4 @@
+import { formatPrice } from "@/lib/group-card-price";
 import { cn } from "@/lib/utils";
 
 interface TripPriceProps {
@@ -9,8 +10,6 @@ interface TripPriceProps {
   align?: "start" | "end";
 }
 
-const formatPrice = (price: number) =>
-  Number.isInteger(price) ? price.toString() : price.toFixed(2);
 
 export function TripPrice({
   salePrice,

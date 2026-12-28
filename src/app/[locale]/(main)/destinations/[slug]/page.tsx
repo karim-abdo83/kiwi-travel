@@ -1,5 +1,6 @@
 import { destinationHref, destinationLookupSlug } from "@/lib/destination-url";
 import { germanDestinationEligible } from "@/lib/seo/german-catalog";
+import { destinationIndexing } from "@/lib/seo/destination-indexing";
 import { Link } from "@/i18n/routing";
 import { localeAttributeFactory } from "@/lib/utils";
 import { privateToursEnabled } from "@/lib/private-tours";
@@ -68,8 +69,8 @@ export async function generateMetadata({
     title: customMeta ? { absolute: title } : title,
     description,
     ...localizedSeo(destinationHref(slug), locale, available, await germanDestinationEligible(slug).catch(() => false)),
-    // No tours yet: nothing to index. It comes back on its own with the first tour.
-    ...(destination.trips.length === 0 ? { robots: { index: false, follow: true } } : {}),
+    // No published tours: nothing to index. It comes back on its own with the first one. Same rule as the sitemap.
+    ...(!(await destinationIndexing())(destination.slug) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
       description,

@@ -719,7 +719,7 @@ export const tripRouter = createTRPCRouter({
     const [published, germanCandidates] = await Promise.all([
       ctx.db.query.trip.findMany({
         where: eq(trip.isAvailable, true),
-        columns: { id: true, slug: true, titleTr: true, updatedAt: true, destinationId: true },
+        columns: { id: true, slug: true, titleTr: true, updatedAt: true },
       }),
       ctx.db.query.trip.findMany({
         where: and(eq(trip.isAvailable, true), sql`trim(${trip.titleDe}) <> ''`),

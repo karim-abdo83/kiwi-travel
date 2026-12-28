@@ -1,6 +1,7 @@
 import { findTripSlugTransition, isConsolidatedTripSlug } from "@/lib/seo/slug-redirects";
 import { destinationHref } from "@/lib/destination-url";
 import { privateTourIndexLocales } from "@/lib/seo/private-tour-eligibility";
+import { destinationIndexing } from "@/lib/seo/destination-indexing";
 import { MetadataRoute } from "next";
 import { germanPlaceEligibility, germanStaticEligible } from "@/lib/seo/german-catalog";
 import { germanBlogArticle, germanBlogIndex } from "@/lib/seo/german-content";
@@ -40,9 +41,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const places = germanPlaceEligibility().catch(() => undefined);
-  // One query shared by the trip and destination entries.
-  const tripParams = api.trip.listStaticParams();
-  tripParams.catch(() => undefined);
   const staticPages = [
     { path: "", changeFrequency: "daily", priority: 1 },
     { path: "/trips", changeFrequency: "daily", priority: 0.8 },
@@ -78,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dynamic: trips (only locales with real content)
   let tripEntries: MetadataRoute.Sitemap = [];
   try {
-    const trips = await tripParams;
+    const trips = await api.trip.listStaticParams();
     tripEntries = trips.filter((t) => !isConsolidatedTripSlug(t.slug) && (VALID_SLUG.test(t.slug) || findTripSlugTransition(t.slug)?.id === t.id)).flatMap((t) =>
       localizedEntries(
         `/trips/${t.slug}`,
@@ -99,13 +97,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const destinations = await api.destination.list({});
     const eligible = await places;
-    // Destinations without tours are noindex, so they stay out. If the check fails, nothing is filtered.
-    const withTours = await Promise.all([
-      tripParams,
-      api.destination.list({ format: "private-vip" }),
-    ]).then(([trips, mapped]) => new Set([...trips.map((t) => t.destinationId), ...mapped.map((d) => d.id)]))
-      .catch(() => undefined);
-    const uniqueDestinations = [...new Map(destinations.filter((d) => !withTours || withTours.has(d.id)).map((d) => [destinationHref(d.slug), d])).values()]
+    // Same rule as the robots tag of the page: only destinations with published tours.
+    const isIndexable = await destinationIndexing();
+    const uniqueDestinations = [...new Map(destinations.filter((d) => isIndexable(d.slug)).map((d) => [destinationHref(d.slug), d])).values()]
       .filter((d) => VALID_SLUG.test(destinationHref(d.slug).slice("/destinations/".length)));
     destinationEntries = uniqueDestinations.flatMap((d) =>
       localizedEntries(

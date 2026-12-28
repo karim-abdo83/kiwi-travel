@@ -124,3 +124,14 @@ export function groupCardPriceLabel(price: Extract<NonNullable<ReturnType<typeof
   if (locale === "tr") return `${amount}’dan başlayan fiyatlarla / grup başına`;
   return `From ${amount} / per group`;
 }
+
+export const formatPrice = (price: number) =>
+  Number.isInteger(price) ? price.toString() : price.toFixed(2);
+
+/** The price the tour card shows, for every pricing type. `quote`: the card shows "request a quote" instead. */
+export function resolveCardPrice(trip: CardPricing, locale: string) {
+  const group = groupCardPrice(trip, locale);
+  if (group?.kind === "quote") return group;
+  if (group) return { ...group, perGroup: true } as const;
+  return { kind: "price", ...resolveStandardCardPrice(trip, locale), perGroup: false } as const;
+}

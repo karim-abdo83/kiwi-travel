@@ -1,5 +1,5 @@
 import type { AppLocale } from "@/lib/seo/alternates";
-import { groupCardPrice, groupPackageForLocale, resolveStandardCardPrice } from "@/lib/group-card-price";
+import { groupCardPrice, groupPackageForLocale } from "@/lib/group-card-price";
 import { germanTripPage } from "@/lib/seo/german-content";
 import { AssetGallery } from "@/components/asset-gallery";
 import { TripCardBadge } from "@/components/trip-card-badge";
@@ -53,12 +53,6 @@ import {
   generateTripSchema,
 } from "../../lib/seo/schemas";
 
-/** Trip SEO content of this language, with the advertised price filled in. */
-function tripSeo(trip: Parameters<typeof resolveStandardCardPrice>[0] & { slug: string }, locale: string) {
-  const { cents, currency } = resolveStandardCardPrice(trip, locale);
-  return getTripSeo(trip.slug, locale, `${currency === "EUR" ? "€" : "$"}${cents / 100}`);
-}
-
 export async function generateMetadata({
   params,
 }: PageParams<{ slug: string }>): Promise<Metadata> {
@@ -73,7 +67,7 @@ export async function generateMetadata({
 
   const rawTitle = localeAttribute(trip, "title");
 
-  const seo = tripSeo(trip, locale);
+  const seo = getTripSeo(trip, locale);
   const title = seo?.title ?? ensureLengthRange(rawTitle, 50, 65, "Karim Tour");
 
   const baseDescription =
@@ -164,7 +158,7 @@ export default async function TripDetailsPage({
 
   if (!trip) notFound();
 
-  const seo = tripSeo(trip, locale);
+  const seo = getTripSeo(trip, locale);
 
   // Off-season trip: notice plus links to 3 active trips of the same destination (from the destination SEO config).
   const seasonConfig = getTripSeason(trip.destination.slug, trip.slug);

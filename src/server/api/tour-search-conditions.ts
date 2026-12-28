@@ -79,6 +79,15 @@ export function destinationHasTours(format: TourSearchFormat) {
   )`;
 }
 
+/** The destination has at least one published tour, its own or through Additional Pickup Areas. */
+export function destinationHasPublishedTours() {
+  return sql`exists (
+    select 1 from ${trip}
+    where ${and(eq(trip.isAvailable, true), or(eq(trip.destinationId, destination.id),
+      privateToursEnabled ? matchesPickupDestination(destination.id) : undefined))}
+  )`;
+}
+
 export function tourSearchConditions(search = "", selected?: TourSearchFormat) {
   const parsed = parseTourSearch(search, selected);
   const format = privateToursEnabled ? parsed.format : "all";
