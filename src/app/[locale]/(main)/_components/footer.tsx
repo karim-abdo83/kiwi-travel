@@ -20,7 +20,6 @@ import {
   X,
   Headphones,
   CalendarCheck,
-  MessageSquareWarning,
 } from "lucide-react";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
 interface Social {
@@ -51,7 +50,7 @@ export default function Footer() {
       label: t("emailContacts.support"),
       icon: (
         <Headphones
-          className="h-3.5 w-3.5 shrink-0 text-[#ff8106]"
+          className="h-4 w-4 shrink-0 text-[#ff8106]"
           aria-hidden="true"
         />
       ),
@@ -61,7 +60,7 @@ export default function Footer() {
       label: t("emailContacts.booking"),
       icon: (
         <CalendarCheck
-          className="h-3.5 w-3.5 shrink-0 text-[#ff8106]"
+          className="h-4 w-4 shrink-0 text-[#ff8106]"
           aria-hidden="true"
         />
       ),
@@ -70,8 +69,8 @@ export default function Footer() {
       email: "complaints@karimtor.com",
       label: t("emailContacts.complaints"),
       icon: (
-        <MessageSquareWarning
-          className="h-3.5 w-3.5 shrink-0 text-[#ff8106]"
+        <MessageCircle
+          className="h-4 w-4 shrink-0 text-[#ff8106]"
           aria-hidden="true"
         />
       ),
@@ -278,19 +277,17 @@ export default function Footer() {
               <h4 className="mb-2.5 text-sm font-semibold">
                 {t("emailContactsTitle")}
               </h4>
-              <ul className="space-y-2.5">
+              <ul className="space-y-2">
                 {emailContacts.map((item) => (
                   <li key={item.email} className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs text-primary-foreground/80">
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </div>
                     <a
                       href={`mailto:${item.email}`}
+                      title={item.label}
                       aria-label={`${item.label}: ${item.email}`}
-                      className="mt-0.5 inline-block max-w-full break-words text-sm text-[#ff8106] hover:underline md:text-[13px] lg:text-sm"
+                      className="inline-flex max-w-full items-center gap-2 text-sm text-[#ff8106] hover:underline md:text-[13px] lg:text-sm"
                     >
-                      {item.email}
+                      {item.icon}
+                      <span className="break-words">{item.email}</span>
                     </a>
                   </li>
                 ))}
