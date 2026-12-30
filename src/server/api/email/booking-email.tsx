@@ -1,3 +1,4 @@
+import React from "react";
 import type { quoteDynamic } from "@/lib/dynamic-pricing";
 import { pricingLabels } from "@/lib/dynamic-pricing-labels";
 import type { PickupSnapshot } from "@/lib/pickup-pricing";
@@ -52,6 +53,11 @@ export const BookingEmail = ({
   const title = t('title');
   const buttonText = t("buttonText");
   const tickets = bookingData.tickets;
+  const money = new Intl.NumberFormat(tickets?.locale ?? "en", {
+    style: "currency",
+    currency: bookingData.currency ?? "USD",
+    minimumFractionDigits: 2,
+  });
   const pricing = pricingLabels(tickets?.locale ?? "en");
 
   return (
@@ -133,7 +139,7 @@ export const BookingEmail = ({
                 </>}
                 <tr>
                   <td style={tdLeft}>Trip Price</td>
-                  <td style={tdRight}>{bookingData.currency === "EUR" ? "€" : "$"}{bookingData.totalAmount}</td>
+                  <td style={tdRight}>{money.format(bookingData.totalAmount)}</td>
                 </tr>
                 <tr>
                   <td style={tdLeft}>Payment Method</td>

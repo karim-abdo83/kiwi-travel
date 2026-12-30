@@ -29,12 +29,12 @@ export function activatePricing(pricing: DynamicPricing): DynamicPricingState {
 }
 
 export function changePricing(
-  current: DynamicPricingState & { adultTripPriceInCents: number },
+  current: DynamicPricingState & { legacyPricingSaved: boolean },
   input: z.infer<typeof pricingAction>,
 ): Partial<DynamicPricingState> {
   if (input.action === "activate") return activatePricing(input.pricing);
   if (input.action === "draft") return { dynamicPricingDraft: input.pricing };
-  if (current.adultTripPriceInCents <= 0) {
+  if (!current.legacyPricingSaved) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "This trip was created with V2 and has no saved Legacy Pricing.",
@@ -59,6 +59,7 @@ export function publicPricing<
     partyPricesInCents: number[];
     ticketPricing: unknown;
     manualQuote: boolean;
+    isAvailable?: boolean;
   },
 >(record: T) {
   if (record.pricingSystem === "legacy") return record;
@@ -70,6 +71,9 @@ export function publicPricing<
     partyPricesInCents: [],
     ticketPricing: null,
     manualQuote: false,
+    ...(record.isAvailable === false
+      ? { dynamicPricing: null, dynamicAdvertised: null, pricingRevision: null }
+      : {}),
     ...("price" in record
       ? { price: 0, englishPrice: 0, originalPrice: null }
       : {}),

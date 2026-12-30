@@ -8,6 +8,7 @@ import {
 } from "@/components/dynamic-booking-calculator";
 import { AdvertisedTicketPrice } from "@/components/trip-card-price";
 import { Button } from "@/components/ui/button";
+import { PricingNumberInput } from "@/components/pricing-number-input";
 import { Input } from "@/components/ui/input";
 import {
   activationIssues,
@@ -175,7 +176,6 @@ export function DynamicPricingEditor({
                 const canAdvertise =
                   ticket.method !== "supplement" &&
                   !ticket.restricted &&
-                  ticket.maxAge === undefined &&
                   ticket.price > 0;
                 const patch = (change: Partial<PricingTicket>) =>
                   editTicket(ticket.id, change);
@@ -290,7 +290,9 @@ export function DynamicPricingEditor({
                         min={0}
                         max={10000}
                         step={0.01}
-                        onChange={(price) => patch({ price: price ?? 0 })}
+                        onChange={(price) => {
+                          if (price !== undefined) patch({ price });
+                        }}
                       />
                       <NumberField
                         label={`Original price (${currency})`}
@@ -556,17 +558,13 @@ function NumberField({
   return (
     <label className="grid gap-1 text-sm">
       {label}
-      <Input
-        type="number"
+      <PricingNumberInput
+        value={value}
         min={min}
         max={max}
         step={step}
-        value={value ?? ""}
-        onChange={(event) =>
-          onChange(
-            event.target.value === "" ? undefined : event.target.valueAsNumber,
-          )
-        }
+        onValueChange={onChange}
+        onClear={() => onChange(undefined)}
       />
     </label>
   );

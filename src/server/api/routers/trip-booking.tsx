@@ -18,7 +18,7 @@ import {
 } from "@/server/db/schema";
 import { tripBookingFormSchema } from "@/validators/trip-booking-schema";
 import { TRPCError } from "@trpc/server";
-import { count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { getLocale, getTranslations } from "next-intl/server";
 import { z } from "zod";
 import nodemailer from "nodemailer";
@@ -39,6 +39,9 @@ const emailTransporter = nodemailer.createTransport({
   host: env.EMAIL_SENDING_HOST,
   port: Number(env.EMAIL_SENDING_PORT),
   secure: true,
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 15_000,
   auth: {
     user: env.EMAIL_SENDING_ADDRESS,
     pass: env.EMAIL_SENDING_PASSWORD,
@@ -652,12 +655,14 @@ export const tripBookingRouter = createTRPCRouter({
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
       const notificationBooking = await ctx.db.transaction(async (tx) => {
-        await tx
+        const [changed] = await tx
           .update(tripBooking)
           .set({
             status: "accepted",
           })
-          .where(eq(tripBooking.id, input));
+          .where(and(eq(tripBooking.id, input), ne(tripBooking.status, "accepted")))
+          .returning({ id: tripBooking.id });
+        if (!changed) return;
 
         const booking = await tx.query.tripBooking.findFirst({
           where: ({ id }, { eq }) => eq(id, input),
@@ -696,6 +701,7 @@ export const tripBookingRouter = createTRPCRouter({
         return { ...booking, ...trip };
       });
 
+      if (!notificationBooking) return { message: "No booking status change was needed." };
       const voucher = dynamicVoucher(notificationBooking);
       const t = await getTranslations({
         locale: voucher?.tickets.locale ?? await getLocale(),
@@ -728,7 +734,7 @@ export const tripBookingRouter = createTRPCRouter({
         />,
       );
 
-      sendEmail({
+      await sendEmail({
         email,
         to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
@@ -775,12 +781,14 @@ export const tripBookingRouter = createTRPCRouter({
             message: "you can only cancel bookings for confirm required trips",
           });
 
-        await ctx.db
+        const [changed] = await tx
           .update(tripBooking)
           .set({
             status: "cancelled",
           })
-          .where(eq(tripBooking.id, input));
+          .where(and(eq(tripBooking.id, input), ne(tripBooking.status, "cancelled")))
+          .returning({ id: tripBooking.id });
+        if (!changed) return;
 
         await tx.insert(confirmNotification).values({
           userId: booking.userId,
@@ -793,6 +801,7 @@ export const tripBookingRouter = createTRPCRouter({
         return { ...booking, ...trip };
       });
 
+      if (!notificationBooking) return { message: "No booking status change was needed." };
       const voucher = dynamicVoucher(notificationBooking);
       const t = await getTranslations({
         locale: voucher?.tickets.locale ?? await getLocale(),
@@ -823,7 +832,7 @@ export const tripBookingRouter = createTRPCRouter({
         />,
       );
 
-      sendEmail({
+      await sendEmail({
         email,
         to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
@@ -837,12 +846,14 @@ export const tripBookingRouter = createTRPCRouter({
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
       const notificationBooking = await ctx.db.transaction(async (tx) => {
-        await tx
+        const [changed] = await tx
           .update(tripBooking)
           .set({
             status: "done",
           })
-          .where(eq(tripBooking.id, input));
+          .where(and(eq(tripBooking.id, input), ne(tripBooking.status, "done")))
+          .returning({ id: tripBooking.id });
+        if (!changed) return;
 
         const booking = await tx.query.tripBooking.findFirst({
           where: ({ id }, { eq }) => eq(id, input),
@@ -884,6 +895,7 @@ export const tripBookingRouter = createTRPCRouter({
         return { ...booking, ...trip };
       });
 
+      if (!notificationBooking) return { message: "No booking status change was needed." };
       const voucher = dynamicVoucher(notificationBooking);
       const t = await getTranslations({
         locale: voucher?.tickets.locale ?? await getLocale(),
@@ -914,7 +926,7 @@ export const tripBookingRouter = createTRPCRouter({
         />,
       );
 
-      sendEmail({
+      await sendEmail({
         email,
         to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
@@ -989,7 +1001,7 @@ async function sendEmail({
   subject: string;
   copyToAdmin?: boolean;
 }): Promise<void> {
-  if (process.env.KIWI_DISABLE_BOOKING_NOTIFICATIONS === "true" || process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview") return;
+  if (areBookingNotificationsDisabled()) return;
   const publicDir = path.join(process.cwd(), "public");
   const emailLogoPath = path.join(publicDir, "email-logo.png");
   const attachments = [
@@ -1014,7 +1026,7 @@ async function sendEmail({
     console.error("❌ Error sending email to user", err);
   }
 
-  if (copyToAdmin && env.EMAIL_ADMIN_ADDRESS) {
+  if (copyToAdmin && env.EMAIL_ADMIN_ADDRESS && env.EMAIL_ADMIN_ADDRESS.toLowerCase() !== to.toLowerCase()) {
     try {
       await emailTransporter.sendMail({
         from: env.EMAIL_SENDING_ADDRESS,

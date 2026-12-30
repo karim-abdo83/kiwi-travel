@@ -1,21 +1,25 @@
-"use client"
+"use client";
 
-import { Menu } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { useSidebar } from "./sidebar-provider"
+import { Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useSidebar } from "./sidebar-provider";
 
 export function FloatingMenuButton() {
-  const { toggle } = useSidebar()
+  const { isOpen, toggle } = useSidebar();
 
   return (
-    <Button
-      id="sidebar-toggle"
-      variant="default"
-      className="fixed bottom-4 size-14 left-4 z-40 rounded-full shadow-lg lg:hidden"
-      onClick={toggle}
-    >
-      <Menu className="!size-7" />
-      <span className="sr-only">Toggle sidebar</span>
-    </Button>
-  )
+    <div className="sticky top-0 z-30 flex h-14 items-center border-b bg-background px-4 lg:hidden">
+      <Button
+        id="sidebar-toggle"
+        type="button"
+        size="icon"
+        onClick={toggle}
+        aria-expanded={isOpen}
+        aria-controls="dashboard-sidebar"
+      >
+        <Menu className="size-5" />
+        <span className="sr-only">Toggle sidebar</span>
+      </Button>
+    </div>
+  );
 }

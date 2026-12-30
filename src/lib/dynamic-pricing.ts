@@ -79,6 +79,7 @@ export type DynamicAdvertisedPrice = {
   maxParticipants?: number;
   quantity: number;
   minAge?: number;
+  maxAge?: number;
   capacity?: number;
 };
 export type DynamicAdvertised = Record<
@@ -159,13 +160,13 @@ function subtotal(
   amount = ticket.price,
 ) {
   const extra =
-    ticket.included === undefined
+    ticket.method !== "group" || ticket.included === undefined
       ? 0
       : Math.max(0, travelers - ticket.included);
   return cents(amount) * quantity + extra * cents(ticket.additionalPrice ?? 0);
 }
 
-function validAge(ticket: PricingTicket, age: number | undefined) {
+export function validTicketAge(ticket: PricingTicket, age: number | undefined) {
   return (
     !needsAge(ticket) ||
     (age !== undefined &&
@@ -235,6 +236,7 @@ export function quoteDynamic(
     seats?: number;
   }[] = [];
   let seats = 0;
+  let hasUnrestrictedBase = false;
   const exclusiveBase = new Set<string>();
   for (const line of base) {
     const ticket = tickets.get(line.ticketId)!;
@@ -263,11 +265,12 @@ export function quoteDynamic(
       return null;
 
     for (let index = 0; index < travelers; index++) {
-      if (!validAge(ticket, ages?.[index])) return null;
+      if (!validTicketAge(ticket, ages?.[index])) return null;
       guests.push({ ticketId: ticket.id, age: ages?.[index] });
     }
     const consumedSeats = travelers * (ticket.seatsPerTraveler ?? 1);
     seats += consumedSeats;
+    hasUnrestrictedBase ||= !ticket.restricted && consumedSeats > 0;
     items.push({
       id: ticket.id,
       label: ticket.labels[locale] ?? "",
@@ -279,6 +282,7 @@ export function quoteDynamic(
       subtotalInCents: subtotal(ticket, quantity, travelers),
     });
   }
+  if (!hasUnrestrictedBase || seats === 0) return null;
   const exclusive = new Map<number, Set<string>>();
   for (const line of lines) {
     const ticket = tickets.get(line.ticketId)!;
@@ -299,7 +303,7 @@ export function quoteDynamic(
       if (
         !guest ||
         guest.ticketId !== ticket.requiredBase ||
-        !validAge(ticket, guest.age)
+        !validTicketAge(ticket, guest.age)
       )
         return null;
       if (ticket.exclusiveGroup) {
@@ -324,7 +328,8 @@ export function quoteDynamic(
     (total, item) => total + item.subtotalInCents,
     0,
   );
-  if (totalPriceInCents > maxBookingCents) return null;
+  if (totalPriceInCents <= 0 || totalPriceInCents > maxBookingCents)
+    return null;
   return {
     version: 2 as const,
     currency: currencyForLocale(locale),
@@ -346,7 +351,6 @@ export function advertisedTicket(
     !ticket ||
     ticket.method === "supplement" ||
     ticket.restricted ||
-    ticket.maxAge !== undefined ||
     !ticket.price
   )
     return null;
@@ -407,6 +411,7 @@ export function advertisedTicket(
       ticketCapacity(ticket) < 100 ? ticketCapacity(ticket) : undefined,
     quantity: actualQuantity,
     minAge: ticket.minAge,
+    maxAge: ticket.maxAge,
     capacity: ticket.method === "unit" ? (ticket.unitCapacity ?? 1) : undefined,
   };
 }
@@ -437,6 +442,13 @@ export function activationIssues(config: DynamicPricing) {
         (ticket.minParticipants ?? 1) > ticketCapacity(ticket)
       )
         issue("Check the minimum and maximum limits.");
+      if (
+        ticket.method !== "group" &&
+        (ticket.included !== undefined || ticket.additionalPrice !== undefined)
+      )
+        issue(
+          "Included participants and additional participant prices apply only to Per Group tickets.",
+        );
       if (ticket.method === "supplement") {
         if (!base || base.method === "supplement")
           issue("Select a valid required base ticket.");
@@ -455,6 +467,7 @@ export function activationIssues(config: DynamicPricing) {
         if (ticket.method === "group" && (ticket.minQuantity ?? 1) !== 1)
           issue("Group tickets must allow a quantity of one.");
         if (
+          ticket.method === "group" &&
           ticket.included !== undefined &&
           ticket.included > (ticket.maxParticipants ?? 100)
         )

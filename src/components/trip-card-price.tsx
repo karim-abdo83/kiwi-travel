@@ -45,12 +45,13 @@ export function TripCardPrice({
 
 export function AdvertisedTicketPrice({ price, locale }: { price: DynamicAdvertisedPrice; locale: string }) {
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: price.currency,
-    minimumFractionDigits: price.cents % 100 ? 2 : 0 });
+    minimumFractionDigits: price.cents % 100 || (price.originalCents ?? 0) % 100 ? 2 : 0 });
   return (
     <div className="min-w-0">
       <TripPrice salePrice={price.cents / 100}
         saleLabel={`${pricingLabels(locale).from} ${money.format(price.cents / 100)}`}
         originalPrice={price.originalCents === null ? null : price.originalCents / 100}
+        originalLabel={price.originalCents === null ? undefined : money.format(price.originalCents / 100)}
         currency={price.currency === "EUR" ? "€" : "$"} />
       <div className="text-xs text-muted-foreground">{advertisedDetails(price, locale)}</div>
     </div>

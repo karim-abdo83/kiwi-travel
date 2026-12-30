@@ -30,6 +30,16 @@ const labels = {
     minQuantity: "Minimum {count} tickets",
     capacity: "Up to {count} travelers per unit",
     ageFrom: "Age {count}+",
+    ageTo: "Age up to {count}",
+    ageRange: "Ages {min}–{max}",
+    incompatible: "These tickets cannot be booked together",
+    extrasRemoved:
+      "Removed {count} add-on assignments because the travelers are no longer eligible.",
+    companion:
+      "Add an eligible accompanying traveler with a seat for restricted tickets.",
+    fullName: "Enter your full name",
+    hotel: "Hotel name / Address",
+    room: "Room number / Special requests",
     from: "From",
   },
   ru: {
@@ -61,6 +71,16 @@ const labels = {
     minQuantity: "Минимум билетов: {count}",
     capacity: "До {count} участников на единицу",
     ageFrom: "Возраст от {count} лет",
+    ageTo: "Возраст до {count} лет",
+    ageRange: "Возраст {min}–{max} лет",
+    incompatible: "Эти билеты нельзя забронировать вместе",
+    extrasRemoved:
+      "Удалено дополнительных услуг: {count}. Выбранные участники больше не подходят для этих услуг.",
+    companion:
+      "Для билетов с ограничениями добавьте сопровождающего участника с местом.",
+    fullName: "Введите имя и фамилию",
+    hotel: "Название / адрес отеля",
+    room: "Номер комнаты / особые пожелания",
     from: "От",
   },
   de: {
@@ -92,6 +112,16 @@ const labels = {
     minQuantity: "Mindestens {count} Tickets",
     capacity: "Bis zu {count} Teilnehmer pro Einheit",
     ageFrom: "Ab {count} Jahren",
+    ageTo: "Bis {count} Jahre",
+    ageRange: "{min}–{max} Jahre",
+    incompatible: "Diese Tickets können nicht zusammen gebucht werden",
+    extrasRemoved:
+      "{count} Zusatzleistungen wurden entfernt, da die Teilnehmer die Voraussetzungen nicht mehr erfüllen.",
+    companion:
+      "Buchen Sie für Tickets mit Einschränkungen eine berechtigte Begleitperson mit Sitzplatz.",
+    fullName: "Geben Sie Ihren vollständigen Namen ein",
+    hotel: "Hotelname / Adresse",
+    room: "Zimmernummer / besondere Wünsche",
     from: "Ab",
   },
 };
@@ -122,9 +152,15 @@ export function advertisedDetails(
     price.capacity
       ? t.capacity.replace("{count}", String(price.capacity))
       : null,
-    price.minAge === undefined
-      ? null
-      : t.ageFrom.replace("{count}", String(price.minAge)),
+    price.maxAge === undefined
+      ? price.minAge === undefined
+        ? null
+        : t.ageFrom.replace("{count}", String(price.minAge))
+      : price.minAge === undefined
+        ? t.ageTo.replace("{count}", String(price.maxAge))
+        : t.ageRange
+            .replace("{min}", String(price.minAge))
+            .replace("{max}", String(price.maxAge)),
   ]
     .filter(Boolean)
     .join(" · ");

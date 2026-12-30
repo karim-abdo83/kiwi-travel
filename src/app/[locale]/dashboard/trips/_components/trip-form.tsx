@@ -40,12 +40,13 @@ import {
   maxPartyPriceTiers,
 } from "@/validators/trip-schema";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useLocale } from "next-intl";
 import { RichTextEditor } from "./rich-text-editor";
 import UploadFilesField, { AssetFile } from "./upload-files-field";
+import { usePricingEdits } from "./use-pricing-edits";
 import { TicketPricingEditor } from "./ticket-pricing-editor";
 import {
   UploadProgressDialog,
@@ -77,7 +78,7 @@ function describeSaveIssue({ path, message }: z.ZodIssue) {
 
 interface TripFormProps {
   id?: number;
-  initialData?: Partial<TripFormValues & DynamicPricingState & { assets: string[]; updatedAt: Date | null }>;
+  initialData?: Partial<TripFormValues & DynamicPricingState & { assets: string[]; updatedAt: Date | null; legacyPricingSaved: boolean }>;
 }
 
 export function TripForm({ initialData, id }: TripFormProps) {
@@ -95,17 +96,25 @@ export function TripForm({ initialData, id }: TripFormProps) {
     "/dashboard/trips",
     invalidate,
   );
-  const { mutate: create } = api.trip.adminCreate.useMutation(mutationResponse);
   const { mutate: update } = api.trip.adminUpdate.useMutation(mutationResponse);
   const [pricingSystem, setPricingSystem] = useState(initialData?.pricingSystem ?? "dynamic_v2");
   const [pricingTab, setPricingTab] = useState(pricingSystem);
   const [pricingUpdatedAt, setPricingUpdatedAt] = useState(initialData?.updatedAt ?? null);
-  const [pricing, setPricing] = useState(initialData?.dynamicPricingDraft ?? initialData?.dynamicPricing ??
+  const pricingEdits = usePricingEdits(id, initialData?.dynamicPricingDraft ?? initialData?.dynamicPricing ??
     emptyDynamicPricing(initialData?.manualQuote));
+  const { pricing } = pricingEdits;
+  const { mutate: create, isPending: creating } = api.trip.adminCreate.useMutation({
+    ...mutationResponse,
+    onSuccess: (result) => {
+      pricingEdits.commit();
+      mutationResponse.onSuccess(result);
+    },
+  });
   const [pricingStatus, setPricingStatus] = useState(initialData?.dynamicPricingDraft ? "Draft saved" :
     initialData?.pricingRevision ? "Dynamic Tickets V2 active" : id && pricingSystem === "legacy" ? "Legacy Pricing active" : "Draft");
   const { mutate: savePricing, isPending: savingPricing } = api.trip.adminSavePricing.useMutation({
     onSuccess: (result, variables) => {
+      pricingEdits.commit(result.dynamicPricingDraft ?? result.dynamicPricing ?? pricing);
       setPricingSystem(result.pricingSystem);
       setPricingUpdatedAt(result.updatedAt);
       setPricingStatus(variables.change.action === "draft" ? "Draft saved" :
@@ -118,6 +127,10 @@ export function TripForm({ initialData, id }: TripFormProps) {
 
   function applyPricing(action: "draft" | "activate" | "restore") {
     if (!id) return;
+    if (action === "restore" && pricingEdits.dirty) {
+      setSaveIssues(["Save Draft or discard your pricing edits before restoring Legacy Pricing."]);
+      return;
+    }
     const issues = action === "restore" ? [] : validateEditorPricing(pricing, action === "activate");
     setSaveIssues(issues);
     if (issues.length) return;
@@ -378,9 +391,18 @@ export function TripForm({ initialData, id }: TripFormProps) {
     setSaveIssues(result.success ? [] : result.error.issues.map(describeSaveIssue));
   };
 
+  function submitTrip(event: FormEvent<HTMLFormElement>) {
+    if ((id || pricingSystem === "legacy") && pricingEdits.dirty) {
+      event.preventDefault();
+      setSaveIssues(["Save or discard your pricing edits before using Save Trip."]);
+      return;
+    }
+    void form.handleSubmit((values) => handleSubmit(values), showFormIssues)(event);
+  }
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit((values) => handleSubmit(values), showFormIssues)} className="space-y-8" noValidate>
+      <form onSubmit={submitTrip} className="space-y-8" noValidate>
         {/* Slug */}
         <FormField
           control={form.control}
@@ -1142,6 +1164,11 @@ export function TripForm({ initialData, id }: TripFormProps) {
                 aria-pressed={pricingTab === "dynamic_v2"} onClick={() => { if (!id) setPricingSystem("dynamic_v2"); setPricingTab("dynamic_v2"); }}>Dynamic Tickets V2</Button>
             </div>
           )}
+          {pricingEdits.dirty && <div className="flex flex-wrap items-center gap-2 text-sm">
+            <p role="status">{pricingEdits.recovered ? "Unsaved pricing edits recovered in this tab." : "Unsaved pricing edits"}</p>
+            <Button type="button" variant="outline" size="sm" disabled={savingPricing || creating}
+              onClick={() => { pricingEdits.discard(); setSaveIssues([]); }}>Discard pricing edits</Button>
+          </div>}
           {pricingTab === "legacy" ? <div className="grid gap-4 sm:grid-cols-2">
             <FormField control={form.control} name="manualQuote" render={({ field }) => (
               <FormItem className="flex items-center gap-2 sm:col-span-2">
@@ -1332,12 +1359,14 @@ export function TripForm({ initialData, id }: TripFormProps) {
           )} />
 
           </div> : <>
-            <DynamicPricingEditor value={pricing} onChange={setPricing} />
+            <fieldset disabled={savingPricing || creating} className="min-w-0">
+              <DynamicPricingEditor value={pricing} onChange={pricingEdits.edit} />
+            </fieldset>
             <div className="flex flex-wrap gap-2">
               {id ? <>
                 <Button type="button" variant="outline" disabled={savingPricing} onClick={() => applyPricing("draft")}>Save Draft</Button>
                 <Button type="button" disabled={savingPricing} onClick={() => applyPricing("activate")}>Save &amp; Activate</Button>
-                {pricingSystem === "dynamic_v2" && !!initialData?.adultPrice && (
+                {pricingSystem === "dynamic_v2" && initialData?.legacyPricingSaved && (
                   <Button type="button" variant="outline" disabled={savingPricing} onClick={() => applyPricing("restore")}>Restore Legacy Pricing</Button>
                 )}
               </> : (
@@ -1357,7 +1386,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
             </ul>
           </div>
         )}
-        <Button type="submit" className="w-full md:w-auto">
+        <Button type="submit" disabled={savingPricing || creating} className="w-full md:w-auto">
           {id || pricingSystem === "legacy" ? "Save Trip" : "Save Draft"}
         </Button>
       </form>

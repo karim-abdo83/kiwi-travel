@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import type { db as database } from "@/server/db";
+import { pricingCachePaths } from "@/server/api/pricing-cache-paths";
 import { dynamicPricingSchema, marketForLocale } from "@/lib/dynamic-pricing";
 import { activatePricing, changePricing, pricingAction, publicPricing } from "@/server/api/dynamic-pricing";
 import { TRPCError } from "@trpc/server";
@@ -29,6 +32,7 @@ import {
 } from "@/server/db/schema";
 import {
   days,
+  maxSearchBudget,
   tripFormSchema,
   tripSearchFormSchema,
   validateTripPrices,
@@ -49,11 +53,34 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 
-function revalidatePublicPrices() {
-  for (const page of [
-    "/[locale]", "/[locale]/destinations/[slug]", "/[locale]/trips/[slug]", "/[locale]/private-tours",
-    "/[locale]/google-ads/belek-excursions", "/[locale]/google-ads/side-excursions",
-  ]) revalidatePath(page, "page");
+type PricingFootprint = { slug: string; destinationId: number; pickupIds?: number[] };
+
+async function revalidatePublicPrices(db: Pick<typeof database, "select">, trips: PricingFootprint[]) {
+  const primaryIds = [...new Set(trips.map(({ destinationId }) => destinationId))];
+  const destinationIds = [...new Set([...primaryIds, ...trips.flatMap(({ pickupIds }) => pickupIds ?? [])])];
+  const [locations, related] = await Promise.all([
+    db.select({ slug: destination.slug }).from(destination).where(inArray(destination.id, destinationIds)),
+    db.select({ slug: trip.slug }).from(trip)
+      .where(and(inArray(trip.destinationId, primaryIds), eq(trip.isAvailable, true))),
+  ]);
+  const tripSlugs = [...trips, ...related].map(({ slug }) => slug);
+  for (const pathname of pricingCachePaths(tripSlugs, locations.map(({ slug }) => slug))) revalidatePath(pathname);
+  revalidatePath("/sitemap.xml");
+}
+
+type TripTransaction = Parameters<Parameters<typeof database.transaction>[0]>[0];
+
+async function reserveTripSlug(tx: TripTransaction, slug: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${slug})::bigint)`);
+  const duplicate = await tx.query.trip.findFirst({ where: eq(trip.slug, slug), columns: { id: true } });
+  if (duplicate) throw new TRPCError({ code: "CONFLICT", message: "A trip already uses this URL slug." });
+}
+
+async function pickupIdsForTrip(tx: TripTransaction, tripId: number) {
+  const areas = await tx.query.tripPickupArea.findMany({
+    where: eq(tripPickupArea.tripId, tripId), columns: { destinationId: true },
+  });
+  return areas.map(({ destinationId }) => destinationId);
 }
 
 const publiclyPriced = or(eq(trip.pricingSystem, "legacy"), eq(trip.isAvailable, true));
@@ -178,9 +205,11 @@ export const tripRouter = createTRPCRouter({
         pricingSystem: "dynamic_v2" as const, dynamicPricingDraft: pricing ?? null,
       };
       const tripId = await ctx.db.transaction(async (tx) => {
+        await reserveTripSlug(tx, input.slug);
         const [result] = await tx.insert(trip).values({
           ...tripInput,
           ...pricingState,
+          legacyPricingSaved: legacy,
           isAvailable: publishable && input.isAvailable,
           isFeatured: publishable && input.isFeatured,
           assetsUrls: input.assets,
@@ -198,7 +227,9 @@ export const tripRouter = createTRPCRouter({
         await tx.insert(tripToTripType).values(input.tripTypes.map((tripTypeId) => ({ tripId, tripTypeId })));
         return tripId;
       });
-      revalidatePublicPrices();
+      await revalidatePublicPrices(ctx.db, [{
+        slug: input.slug, destinationId: input.destinationId, pickupIds: pickupAreas?.map(({ destinationId }) => destinationId),
+      }]);
       return { message: legacy ? "Trip created" : activate ? "Trip saved and pricing activated" : "Trip draft saved", tripId };
     }),
   adminSavePricing: adminProcedure
@@ -211,25 +242,17 @@ export const tripRouter = createTRPCRouter({
           throw new TRPCError({ code: "CONFLICT", message: "This trip was updated. Reload the editor before saving pricing." });
         }
         const change = changePricing(current, input.change);
-        if (input.change.action === "restore") {
-          const pickupAreas = await tx.query.tripPickupArea.findMany({ where: eq(tripPickupArea.tripId, input.id) });
-          if (pickupAreas.length) {
-            const issues: string[] = [];
-            validateTripPrices({
-              ...current, pickupAreas, adultPrice: current.adultTripPriceInCents / 100,
-              englishAdultPrice: current.englishAdultTripPriceInCents === null ? undefined : current.englishAdultTripPriceInCents / 100,
-            }, { addIssue: (issue) => { if (issue.path?.[0] === "pickupAreas" && issue.message) issues.push(issue.message); }, path: [] });
-            if (issues.length) throw new TRPCError({ code: "BAD_REQUEST", message: issues.join("\n") });
-          }
-        }
         const [updated] = await tx.update(trip).set(change).where(eq(trip.id, input.id)).returning({
           pricingSystem: trip.pricingSystem, dynamicPricing: trip.dynamicPricing,
           dynamicPricingDraft: trip.dynamicPricingDraft, updatedAt: trip.updatedAt,
         });
-        return updated!;
+        const footprint = input.change.action === "draft" ? undefined : {
+          slug: current.slug, destinationId: current.destinationId, pickupIds: await pickupIdsForTrip(tx, input.id),
+        };
+        return { updated: updated!, footprint };
       });
-      if (input.change.action !== "draft") revalidatePublicPrices();
-      return result;
+      if (result.footprint) await revalidatePublicPrices(ctx.db, [result.footprint]);
+      return result.updated;
     }),
   adminUpdate: adminProcedure
     .input(tripFormSchema.extend({
@@ -238,12 +261,14 @@ export const tripRouter = createTRPCRouter({
     }))
     .mutation(async ({ ctx, input }) => {
       const { pickupAreas, pricingSystem, id, ...tripInput } = input;
-      await ctx.db.transaction(async (tx) => {
+      const previous = await ctx.db.transaction(async (tx) => {
         const [current] = await tx.select().from(trip).where(eq(trip.id, id)).for("update");
         if (!current) throw new TRPCError({ code: "NOT_FOUND" });
         if (pricingSystem !== undefined && pricingSystem !== current.pricingSystem) {
           throw new TRPCError({ code: "CONFLICT", message: "This trip's pricing system changed. Reload the trip before editing." });
         }
+        if (input.slug !== current.slug) await reserveTripSlug(tx, input.slug);
+        const previousPickupIds = await pickupIdsForTrip(tx, id);
         const dynamic = current.pricingSystem === "dynamic_v2";
         tripFormSchema.superRefine((values, refinement) => validateTripPrices(values, refinement, dynamic)).parse(input);
         if (dynamic && !current.pricingRevision && (input.isAvailable || input.isFeatured)) {
@@ -289,9 +314,12 @@ export const tripRouter = createTRPCRouter({
             tripTypeId,
           })),
         );
+        return { slug: current.slug, destinationId: current.destinationId, pickupIds: previousPickupIds };
       });
 
-      revalidatePublicPrices();
+      await revalidatePublicPrices(ctx.db, [previous, {
+        slug: input.slug, destinationId: input.destinationId, pickupIds: pickupAreas?.map(({ destinationId }) => destinationId),
+      }]);
       return {
         message: "Updated successfully",
       };
@@ -299,45 +327,47 @@ export const tripRouter = createTRPCRouter({
   adminDelete: adminProcedure
     .input(z.number().int())
     .mutation(async ({ input, ctx }) => {
-      await ctx.db.delete(trip).where(eq(trip.id, input));
-
-      return {
-        message: "Deleted successfully",
-      };
+      const removed = await ctx.db.transaction(async (tx) => {
+        const [current] = await tx.select({ slug: trip.slug, destinationId: trip.destinationId })
+          .from(trip).where(eq(trip.id, input)).for("update");
+        if (!current) return;
+        const pickupIds = await pickupIdsForTrip(tx, input);
+        await tx.delete(trip).where(eq(trip.id, input));
+        return { ...current, pickupIds };
+      });
+      if (removed) await revalidatePublicPrices(ctx.db, [removed]);
+      return { message: "Deleted successfully" };
     }),
   adminDuplicate: adminProcedure
-    .input(z.number())
+    .input(z.number().int())
     .mutation(async ({ ctx, input }) => {
-      const original = await ctx.db.query.trip.findFirst({
-        where: (fields, { eq }) => eq(fields.id, input),
-      });
+      const duplicate = await ctx.db.transaction(async (tx) => {
+        const original = await tx.query.trip.findFirst({
+          where: eq(trip.id, input),
+          with: { pickupAreas: true, features: true, tripTypes: true },
+        });
+        if (!original) throw new TRPCError({ code: "NOT_FOUND", message: "Trip not found." });
 
-      if (!original) throw new Error("Trip not found");
-
-      // Убираем id из original
-      const { id, createdAt, updatedAt, ...rest } = original;
-
-      const duplicated = await ctx.db
-        .insert(trip)
-        .values({
-          ...rest,
+        const { id, createdAt, updatedAt, pickupAreas, features, tripTypes, ...values } = original;
+        const prefix = original.slug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+/, "").slice(0, 11).replace(/-+$/, "");
+        const slug = `${prefix || "trip"}-copy-${randomUUID().replaceAll("-", "")}`;
+        await reserveTripSlug(tx, slug);
+        const [duplicated] = await tx.insert(trip).values({
+          ...values,
+          slug,
+          pricingRevision: original.pricingRevision ? randomUUID() : null,
           isRecommended: false,
           titleEn: original.titleEn + " (Copy)",
           titleRu: original.titleRu + " (Copy)",
-          assetsUrls: original.assetsUrls,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .returning({ id: trip.id });
-
-      if (!duplicated[0]) {
-        throw new Error("Trip duplication failed");
-      }
-
-      return {
-        message: "Trip duplicated successfully",
-        tripId: duplicated[0].id,
-      };
+        }).returning({ id: trip.id });
+        const tripId = duplicated!.id;
+        if (pickupAreas.length) await tx.insert(tripPickupArea).values(pickupAreas.map((area) => ({ ...area, tripId })));
+        if (features.length) await tx.insert(tripToFeature).values(features.map((feature) => ({ ...feature, tripId })));
+        if (tripTypes.length) await tx.insert(tripToTripType).values(tripTypes.map((type) => ({ ...type, tripId })));
+        return { tripId, slug, destinationId: original.destinationId, pickupIds: pickupAreas.map(({ destinationId }) => destinationId) };
+      });
+      await revalidatePublicPrices(ctx.db, [duplicate]);
+      return { message: "Trip duplicated successfully", tripId: duplicate.tripId };
     }),
   listRssFeed: publicProcedure
     .input(z.enum(["en", "ru"]))
@@ -380,12 +410,12 @@ export const tripRouter = createTRPCRouter({
         then (${trip.dynamicAdvertised} -> ${market ?? "unsupported"} ->> 'cents')::int
         else ${trip.adultTripPriceInCents} end`;
       const priceLowerCondition =
-        input.price?.lower !== undefined
+        input.price?.lower !== undefined && input.price.lower > 0
           ? gte(filterPrice, input.price.lower * 100)
           : undefined;
 
       const priceGreaterCondition =
-        input.price?.greater !== undefined
+        input.price?.greater !== undefined && input.price.greater < maxSearchBudget
           ? lte(filterPrice, input.price.greater * 100)
           : undefined;
 
@@ -798,7 +828,7 @@ export const tripRouter = createTRPCRouter({
     async ({ ctx, input }) =>
       await ctx.db.query.trip.findFirst({
         where: ({ id }, { eq }) => eq(id, input),
-        columns: { dynamicPricingDraft: false },
+        columns: { dynamicPricingDraft: false, legacyPricingSaved: false },
         with: {
           tripTypes: {
             with: {
@@ -841,7 +871,7 @@ export const tripRouter = createTRPCRouter({
             ? or(eq(slug, input), and(eq(id, transition.id), inArray(slug, [transition.oldSlug, transition.newSlug])))
             : eq(slug, input),
         orderBy: ({ slug }) => sql`(${slug} = ${input}) desc`,
-        columns: { dynamicPricingDraft: false },
+        columns: { dynamicPricingDraft: false, legacyPricingSaved: false },
         with: {
           tripTypes: {
             with: {
@@ -901,7 +931,7 @@ export const tripRouter = createTRPCRouter({
     if (!ids.length) return [];
     const records = await ctx.db.query.trip.findMany({
       where: inArray(trip.id, ids),
-      columns: { dynamicPricing: false, dynamicPricingDraft: false, pricingRevision: false },
+      columns: { dynamicPricing: false, dynamicPricingDraft: false, pricingRevision: false, legacyPricingSaved: false },
       with: {
         reviews: {
           where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),

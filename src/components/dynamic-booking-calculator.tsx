@@ -1,6 +1,12 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
+import { useState } from "react";
+import { PricingNumberInput } from "@/components/pricing-number-input";
+import {
+  bookingGuests,
+  conflictingBaseTickets,
+  reconcileBookingSelection,
+} from "@/lib/dynamic-booking-selection";
 import {
   automaticTicket,
   currencyForLocale,
@@ -72,17 +78,25 @@ export function DynamicBookingCalculator({
           selected.some(({ ticketId }) => id === ticketId),
         )
       : base;
-  const travelers = selected
-    .flatMap((line) =>
-      Array.from(
-        { length: Math.min(100, line.travelers ?? line.quantity) },
-        (_, index) => ({
-          ticket: baseById.get(line.ticketId)!,
-          age: line.ages?.[index],
-        }),
-      ),
-    )
-    .slice(0, 100);
+  const travelers = bookingGuests(selected);
+  const conflicts = conflictingBaseTickets(plan, value);
+  const [removed, setRemoved] = useState(0);
+
+  function updateBase(lines: Line[], participants: number | undefined) {
+    const result = reconcileBookingSelection(
+      plan,
+      { ...value, lines: [...selected, ...extras] },
+      lines,
+      participants,
+    );
+    setRemoved(result.removed);
+    onChange(result.selection);
+  }
+
+  function changeParticipants(participants: number | undefined) {
+    const ticket = participants && automaticTicket(plan, participants);
+    updateBase(ticket ? [initialLine(ticket, participants)] : [], participants);
+  }
 
   function changeBase(id: string, next?: Line) {
     const lines = selected.some(({ ticketId }) => ticketId === id)
@@ -92,10 +106,11 @@ export function DynamicBookingCalculator({
       : next
         ? [...selected, next]
         : selected;
-    onChange({ participants: value.participants, lines });
+    updateBase(lines, value.participants);
   }
 
   function changeExtra(ticket: PricingTicket, guest: number, checked: boolean) {
+    setRemoved(0);
     const selectedGuests =
       extras.find(({ ticketId }) => ticketId === ticket.id)?.guests ?? [];
     const updated = extras.flatMap((line) => {
@@ -128,24 +143,19 @@ export function DynamicBookingCalculator({
       {automatic && (
         <label className="grid gap-1 text-sm font-medium">
           {t.travelers}
-          <Input
-            type="number"
+          <PricingNumberInput
             min={1}
             max={100}
-            value={value.participants ?? ""}
-            onChange={(event) => {
-              const participants =
-                Math.min(
-                  100,
-                  Math.max(0, Math.trunc(Number(event.target.value))),
-                ) || undefined;
-              const ticket =
-                participants && automaticTicket(plan, participants);
-              onChange({
-                participants,
-                lines: ticket ? [initialLine(ticket, participants)] : [],
-              });
-            }}
+            enforceRange
+            value={value.participants}
+            onValueChange={changeParticipants}
+            deferCommit={(next) =>
+              next < (value.participants ?? 0) ||
+              (extras.length > 0 &&
+                automaticTicket(plan, next)?.id !==
+                  (selectedAuto || undefined)?.id)
+            }
+            onClear={() => changeParticipants(undefined)}
           />
         </label>
       )}
@@ -157,7 +167,7 @@ export function DynamicBookingCalculator({
             value={selected[0]?.ticketId ?? ""}
             onChange={(event) => {
               const ticket = baseById.get(event.target.value);
-              onChange({ lines: ticket ? [initialLine(ticket)] : [] });
+              updateBase(ticket ? [initialLine(ticket)] : [], undefined);
             }}
           >
             <option value="">{t.choose}</option>
@@ -207,7 +217,7 @@ export function DynamicBookingCalculator({
             )}
             {ticket.method === "group" && ticket.included !== undefined && (
               <p className="text-xs text-muted-foreground">
-                {t.included} · {ticket.included} {t.travelers.toLowerCase()}
+                {t.included} · {ticket.included} {t.travelers}
                 {ticket.additionalPrice !== undefined &&
                   ` · ${t.extra} ${money.format(ticket.additionalPrice)}`}
               </p>
@@ -236,15 +246,20 @@ export function DynamicBookingCalculator({
                     {ticket.minQuantity ?? 1}–{ticket.maxQuantity ?? 100}
                   </span>
                 )}
-                <Input
-                  type="number"
+                <PricingNumberInput
                   min={alternative ? 1 : 0}
-                  max={ticket.maxQuantity ?? 100}
+                  max={100}
+                  enforceRange
                   value={quantity}
-                  onChange={(event) => {
-                    const next = Math.max(
-                      alternative ? 1 : 0,
-                      Math.min(100, Math.trunc(Number(event.target.value))),
+                  deferCommit={(next) => next < quantity}
+                  onClear={
+                    alternative ? undefined : () => changeBase(ticket.id)
+                  }
+                  onValueChange={(next) => {
+                    const minimum = minimumParty(ticket, next);
+                    const capacity = Math.min(
+                      ticketCapacity(ticket),
+                      next * (ticket.unitCapacity ?? 1),
                     );
                     changeBase(
                       ticket.id,
@@ -254,7 +269,7 @@ export function DynamicBookingCalculator({
                             quantity: next,
                             travelers:
                               ticket.method === "unit"
-                                ? minimumParty(ticket, next)
+                                ? Math.max(minimum, Math.min(people, capacity))
                                 : undefined,
                           }
                         : undefined,
@@ -266,19 +281,22 @@ export function DynamicBookingCalculator({
             {line && !automatic && ticket.method !== "person" && (
               <label className="grid gap-1 text-sm">
                 {t.travelers} · {ticket.labels[locale]}
-                <Input
-                  type="number"
-                  min={minPeople}
-                  max={maxPeople}
+                {minPeople <= maxPeople && (
+                  <span className="text-xs text-muted-foreground">
+                    {minPeople}–{maxPeople}
+                  </span>
+                )}
+                <PricingNumberInput
+                  min={1}
+                  max={100}
+                  enforceRange
                   value={people}
-                  onChange={(event) =>
+                  deferCommit={(next) => next < people}
+                  onValueChange={(travelers) =>
                     changeBase(ticket.id, {
                       ...line,
                       ages: undefined,
-                      travelers: Math.min(
-                        100,
-                        Math.max(1, Math.trunc(Number(event.target.value))),
-                      ),
+                      travelers,
                     })
                   }
                 />
@@ -290,40 +308,66 @@ export function DynamicBookingCalculator({
                   {t.age} · {ticket.minAge ?? 0}–{ticket.maxAge ?? 120}{" "}
                   {t.years}
                 </legend>
-                {Array.from({ length: people }, (_, index) => (
-                  <label key={index} className="grid gap-1 text-xs">
-                    {t.age} · {ticket.labels[locale]} {index + 1}
-                    <Input
-                      type="number"
-                      min={ticket.minAge ?? 0}
-                      max={ticket.maxAge ?? 120}
-                      value={
-                        (line.ages?.[index] ?? -1) < 0 ? "" : line.ages?.[index]
-                      }
-                      onChange={(event) => {
-                        const ages = Array.from(
-                          { length: people },
-                          (_, i) => line.ages?.[i] ?? -1,
-                        );
-                        ages[index] =
-                          event.target.value === ""
-                            ? -1
-                            : Number(event.target.value);
-                        changeBase(ticket.id, { ...line, ages });
-                      }}
-                    />
-                  </label>
-                ))}
+                {Array.from({ length: people }, (_, index) => {
+                  const updateAge = (age: number) => {
+                    const ages = Array.from(
+                      { length: people },
+                      (_, i) => line.ages?.[i] ?? -1,
+                    );
+                    ages[index] = age;
+                    changeBase(ticket.id, { ...line, ages });
+                  };
+                  return (
+                    <label key={index} className="grid gap-1 text-xs">
+                      {t.age} · {ticket.labels[locale]} {index + 1}
+                      <PricingNumberInput
+                        min={0}
+                        max={120}
+                        enforceRange
+                        value={
+                          (line.ages?.[index] ?? -1) < 0
+                            ? undefined
+                            : line.ages?.[index]
+                        }
+                        deferCommit={() => true}
+                        onValueChange={updateAge}
+                        onClear={() => updateAge(-1)}
+                      />
+                    </label>
+                  );
+                })}
               </fieldset>
             )}
           </div>
         );
       })}
-      {travelers.map(({ ticket: baseTicket, age }, guest) => {
+      {conflicts.length > 0 && (
+        <p role="status" className="text-sm text-destructive">
+          {t.incompatible} ·{" "}
+          {conflicts.map((ticket) => ticket.labels[locale]).join(", ")}
+        </p>
+      )}
+      {selected.some(({ ticketId }) => baseById.get(ticketId)?.restricted) &&
+        !selected.some(({ ticketId }) => {
+          const ticket = baseById.get(ticketId);
+          return (
+            ticket && !ticket.restricted && (ticket.seatsPerTraveler ?? 1) > 0
+          );
+        }) && (
+          <p role="status" className="text-sm text-destructive">
+            {t.companion}
+          </p>
+        )}
+      {removed > 0 && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t.extrasRemoved.replace("{count}", String(removed))}
+        </p>
+      )}
+      {travelers.map(({ ticketId, key, age }, guest) => {
         const options = plan.tickets.filter(
           (ticket) =>
             ticket.method === "supplement" &&
-            ticket.requiredBase === baseTicket.id &&
+            ticket.requiredBase === ticketId &&
             (!needsAge(ticket) ||
               (age !== undefined &&
                 age >= (ticket.minAge ?? 0) &&
@@ -331,7 +375,7 @@ export function DynamicBookingCalculator({
         );
         if (!options.length) return null;
         return (
-          <fieldset key={guest} className="space-y-2 rounded-lg border p-3">
+          <fieldset key={key} className="space-y-2 rounded-lg border p-3">
             <legend className="px-1 text-sm font-medium">
               {t.extras} · {t.guest} {guest + 1}
             </legend>

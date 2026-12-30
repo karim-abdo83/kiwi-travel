@@ -54,6 +54,7 @@ export const trip = pgTable("trips", (c) => ({
   manualQuote: c.boolean("manual_quote").notNull().default(false),
   ticketPricing: c.jsonb("ticket_pricing").$type<TicketPricing>(),
   pricingSystem: c.text("pricing_system", { enum: ["legacy", "dynamic_v2"] }).notNull().default("legacy"),
+  legacyPricingSaved: c.boolean("legacy_pricing_saved").notNull().default(true),
   dynamicPricing: c.jsonb("dynamic_pricing").$type<DynamicPricing>(),
   dynamicPricingDraft: c.jsonb("dynamic_pricing_draft").$type<DynamicPricing>(),
   dynamicAdvertised: c.jsonb("dynamic_advertised").$type<NonNullable<DynamicAdvertised>>(),

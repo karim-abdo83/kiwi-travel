@@ -3,6 +3,7 @@ import { privateToursEnabled } from "./private-tours";
 import { ticketPlanForLocale, type GroupPackage, type TicketPlan, type TicketPricing } from "./ticket-pricing";
 
 export type CardPricing = {
+  isAvailable?: boolean;
   pricingSystem?: "legacy" | "dynamic_v2";
   dynamicAdvertised?: DynamicAdvertised;
   serviceFormat: "group" | "private" | null;
@@ -135,6 +136,7 @@ export const formatPrice = (price: number) =>
 /** The price the tour card shows, for every pricing type. `quote`: the card shows "request a quote" instead. */
 export function resolveCardPrice(trip: CardPricing, locale: string) {
   if (trip.pricingSystem === "dynamic_v2") {
+    if (trip.isAvailable === false) return { kind: "quote" } as const;
     const market = marketForLocale(locale);
     const advertised = market && trip.dynamicAdvertised?.[market];
     return advertised ? {

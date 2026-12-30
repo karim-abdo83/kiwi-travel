@@ -1,5 +1,6 @@
 "use client";
 
+import { pricingLabels } from "@/lib/dynamic-pricing-labels";
 import { AdvertisedTicketPrice } from "@/components/trip-card-price";
 import { DynamicBookingCalculator, DynamicQuoteSummary } from "@/components/dynamic-booking-calculator";
 import { quoteDynamic, type CustomerDynamicPricing, type DynamicAdvertisedPrice, type DynamicSelection } from "@/lib/dynamic-pricing";
@@ -137,13 +138,12 @@ const BookingForm = ({
       <CardContent className="space-y-0 p-0">
         {/* <Button onClick={() => testMutate()}>Test Email</Button> */}
         {/* Price Header Section */}
-        {dynamic && <div className="px-6 pb-4 pt-6">
-          {advertised ? <AdvertisedTicketPrice price={advertised} locale={locale} /> : <span className="font-semibold">{quoteLabel(locale)}</span>}
-        </div>}
-        {!dynamic && !quoteOnly && (groupStartingPrice || !ticketPlan) && <div className="px-6 pb-4 pt-6">
-          {!groupStartingPrice && <div className="mb-1 text-lg text-gray-500">{t("priceFrom")}</div>}
+        {(dynamic || !quoteOnly && (groupStartingPrice || !ticketPlan)) && <div className="px-6 pb-4 pt-6">
           <div className="space-y-2">
-            <div className="space-y-3">
+            {dynamic ? (
+              advertised ? <AdvertisedTicketPrice price={advertised} locale={locale} /> : <span className="font-semibold">{quoteLabel(locale)}</span>
+            ) : <div className="space-y-3">
+              {!groupStartingPrice && <div className="text-lg text-gray-500">{t("priceFrom")}</div>}
               {groupStartingPrice ? (
                 <div className="text-lg font-semibold text-primary">
                   {groupStartingPrice.kind === "price" ? groupCardPriceLabel(groupStartingPrice, locale) : quoteLabel(locale)}
@@ -183,7 +183,7 @@ const BookingForm = ({
                   </span>
                 </div>
               )}
-            </div>
+            </div>}
 
             <div className="flex items-center gap-1">
               <CalendarIcon className="h-4 w-4 text-gray-400" />
@@ -361,6 +361,7 @@ const BookingSubmitDialog = ({
   locale,
 }: BookingSubmitDialog) => {
   const t = useTranslations("TripDetailsPage.bookingForm");
+  const pricingText = pricingLabels(locale);
 
   const [open, setOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -619,7 +620,7 @@ const BookingSubmitDialog = ({
                   <FormLabel>{t("name")}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="Enter your full name"
+                      placeholder={pricingText.fullName}
                       {...field}
                       className={fieldState.invalid ? "border-red-500" : ""}
                     />
@@ -663,18 +664,10 @@ const BookingSubmitDialog = ({
                 name="hotelNameAddress"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>
-                      {locale === "ru"
-                        ? "Название отеля / Адрес"
-                        : "Hotel name / Address"}
-                    </FormLabel>
+                    <FormLabel>{pricingText.hotel}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder={
-                          locale === "ru"
-                            ? "Название отеля или адрес"
-                            : "Hotel name or address"
-                        }
+                        placeholder={pricingText.hotel}
                         {...field}
                       />
                     </FormControl>
@@ -688,18 +681,10 @@ const BookingSubmitDialog = ({
                 name="roomNumberOrSpecialRequests"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>
-                      {locale === "ru"
-                        ? "Номер комнаты / Особые пожелания"
-                        : "Room number / Special requests"}
-                    </FormLabel>
+                    <FormLabel>{pricingText.room}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder={
-                          locale === "ru"
-                            ? "Номер комнаты или особые пожелания"
-                            : "Room number or special requests"
-                        }
+                        placeholder={pricingText.room}
                         {...field}
                       />
                     </FormControl>

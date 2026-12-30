@@ -177,6 +177,7 @@ test("E · choose one custom diving program in English or German at the same EUR
 });
 
 const legacy = {
+  legacyPricingSaved: true,
   pricingSystem: "legacy" as const,
   dynamicPricing: null,
   dynamicPricingDraft: null,

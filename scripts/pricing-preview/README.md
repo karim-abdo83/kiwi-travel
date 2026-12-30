@@ -1,6 +1,6 @@
 # KT-PRICING-V2 isolated review
 
-The preview uses the real Karim Tour Dashboard, public trip pages and guest checkout. It binds to localhost and uses synthetic data and placeholder service settings. Telegram, email and live tracking are disabled.
+The preview uses the real Karim Tour Dashboard, public trip pages and guest checkout. It binds to localhost and uses synthetic data and placeholder service settings. The launcher creates a disposable copy of the committed branch and adds isolated test access only inside that copy. The application checkout and normal production build always use Clerk. Telegram, email and live tracking are disabled.
 
 ## Review on this Mac
 
@@ -27,7 +27,7 @@ Replace `/ru/` with `/en/` or `/de/` to review the EUR market. EN and DE share r
 
 ## Recreate the local database
 
-Use a disposable PostgreSQL instance on loopback port 55483. Keep the actual app configuration separate from this environment. The repository’s existing 0033 migration cannot bootstrap a clean PostgreSQL database, so export the verified origin/main baseline schema, load the legacy fixture, and then apply 0059.
+Use a disposable PostgreSQL instance on loopback port 55483. Keep the actual app configuration separate from this environment. The repository’s existing 0033 migration cannot bootstrap a clean PostgreSQL database, so export the verified origin/main baseline schema, load the legacy fixture, and then apply 0059 and 0060.
 
 ```sh
 baseline="$(mktemp -d /tmp/kt-pricing-baseline.XXXXXX)"
@@ -39,16 +39,18 @@ createdb -h 127.0.0.1 -p 55483 -T template0 -E UTF8 kt_pricing_v2
 psql -h 127.0.0.1 -p 55483 -d kt_pricing_v2 -1 -v ON_ERROR_STOP=1 -f "$baseline/schema.sql"
 psql -h 127.0.0.1 -p 55483 -d kt_pricing_v2 -1 -v ON_ERROR_STOP=1 -f scripts/pricing-preview/legacy.sql
 psql -h 127.0.0.1 -p 55483 -d kt_pricing_v2 -1 -v ON_ERROR_STOP=1 -f drizzle/0059_dynamic_pricing_v2.sql
+psql -h 127.0.0.1 -p 55483 -d kt_pricing_v2 -1 -v ON_ERROR_STOP=1 -f drizzle/0060_legacy_pricing_provenance.sql
 
 source scripts/pricing-preview/local-env.sh
 node --import tsx scripts/pricing-preview/seed.ts
-npm run build
-./node_modules/.bin/next start -H localhost -p 3091
+./scripts/pricing-preview/start-local.sh
 ```
 
-With the preview running, `node --import tsx scripts/pricing-preview/smoke.ts` checks actual routes, pricing actions and guest booking persistence. It creates a synthetic booking in the isolated database. For the scenario and existing regression tests, source the preview environment and run these commands.
+With the preview running, `node --import tsx scripts/pricing-preview/smoke.ts` checks actual routes, pricing actions and guest booking persistence. It creates synthetic bookings in the isolated database and forces one cancellation-notification write to fail to check transactional rollback. Run `node scripts/pricing-preview/browser-smoke.mjs` for Chrome checks on this Mac. An alternate Chrome binary can be specified with `CHROME_BIN`. For the scenario and existing regression tests, source the preview environment and run these commands.
 
 ```sh
-node --import tsx --test src/lib/dynamic-pricing.test.ts src/server/api/booking-telegram-currency.test.ts src/lib/attribution-tracking.test.ts src/lib/trip-seo/trip-seo.test.ts src/lib/seo/destination-seo-metadata.test.ts
+node --import tsx --test src/lib/dynamic-pricing.test.ts src/lib/dynamic-pricing-corrections.test.tsx src/server/api/booking-telegram-currency.test.ts src/lib/attribution-tracking.test.ts src/lib/trip-seo/trip-seo.test.ts src/lib/seo/destination-seo-metadata.test.ts
 npm run typecheck
 ```
+
+Migration 0060 records legacy pricing provenance before the first V2 release. This correctly marks every pre-V2 row. Preview databases seeded under the earlier branch can be recreated with these steps, or seeded V2-only fixtures can be marked false explicitly using their known fixture IDs.

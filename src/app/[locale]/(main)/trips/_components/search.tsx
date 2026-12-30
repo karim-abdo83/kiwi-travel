@@ -22,6 +22,7 @@ import { cn, localeAttributeFactory } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { privateTourLabels, privateToursEnabled, tourSearchLabels } from "@/lib/private-tours";
 import {
+  maxSearchBudget,
   tripSearchFormSchema,
   TripSearchFormValues,
 } from "@/validators/trip-schema";
@@ -52,6 +53,8 @@ export function Search({
   const locale = useLocale();
   const formatLabels = tourSearchLabels(locale);
   const localeAttribute = localeAttributeFactory(locale);
+  const currency = locale === "en" || locale === "de" ? "EUR" : "USD";
+  const money = new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 });
 
   const form = useForm<TripSearchFormValues>({
     resolver: zodResolver(tripSearchFormSchema),
@@ -60,7 +63,7 @@ export function Search({
       format: initialFormat,
       price: {
         lower: 0,
-        greater: 10000,
+        greater: maxSearchBudget,
       },
       destinations: [],
       countries: initialCountryIds,
@@ -158,19 +161,19 @@ export function Search({
                 name="price"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("budgetLabel")}</FormLabel>
+                    <FormLabel>{t("budgetLabel")} ({currency})</FormLabel>
                     <FormControl>
                       <Input
                         type="number"
                         min="1"
-                        max="10000"
+                        max={maxSearchBudget}
                         placeholder={t("budgetPlaceholder")}
                         {...field}
                         value={field.value?.greater}
                         onChange={(e) =>
                           field.onChange(
                             Object.assign(field.value ?? {}, {
-                              greater: Number(e.target.value),
+                              greater: e.target.value === "" ? undefined : Number(e.target.value),
                             }),
                           )
                         }
@@ -212,13 +215,13 @@ export function Search({
                     name="price"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t("priceRangeLabel")}</FormLabel>
+                        <FormLabel>{t("priceRangeLabel")} ({currency})</FormLabel>
                         <FormControl>
                           <Slider
                             twoThumbs
                             value={[
                               field.value?.lower ?? 0,
-                              field.value?.greater ?? 10000,
+                              field.value?.greater ?? maxSearchBudget,
                             ]}
                             onValueChange={(v) =>
                               field.onChange({
@@ -226,14 +229,14 @@ export function Search({
                                 greater: v[1],
                               })
                             }
-                            max={10000}
+                            max={maxSearchBudget}
                             step={100}
                           />
                         </FormControl>
                         <div className="px-2">
                           <div className="flex justify-between text-sm text-muted-foreground">
-                            <span>${price?.lower}</span>
-                            <span>${price?.greater}</span>
+                            <span>{money.format(price?.lower ?? 0)}</span>
+                            <span>{money.format(price?.greater ?? maxSearchBudget)}</span>
                           </div>
                         </div>
                       </FormItem>

@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingTicketSummary } from "@/components/dashboard/booking-ticket-summary";
 import { AdvertisedTicketPrice } from "@/components/trip-card-price";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -268,9 +269,7 @@ export function TripDetails({ trip }: { trip: Trip }) {
                             )}
                           </TableCell>
                           <TableCell>
-                            {request.adultsCount}
-                            {request.childrenCount !== 0 && ` + ${request.childrenCount} children`}
-                            {request.infantsCount !== 0 && ` + ${request.infantsCount} infants`}
+                            <BookingTicketSummary booking={request} />
                           </TableCell>
                           <TableCell>
                             {request.createdAt.toLocaleDateString("en-Us", {

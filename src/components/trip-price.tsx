@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 interface TripPriceProps {
   salePrice: number;
   saleLabel?: string;
+  originalLabel?: string;
   originalPrice?: number | null;
   currency: string;
   className?: string;
@@ -15,6 +16,7 @@ export function TripPrice({
   salePrice,
   saleLabel,
   originalPrice,
+  originalLabel,
   currency,
   className,
   align = "start",
@@ -45,8 +47,7 @@ export function TripPrice({
       )}
     >
       <span className="text-sm text-gray-500 line-through">
-        {currency}
-        {formatPrice(originalPrice)}
+        {originalLabel ?? `${currency}${formatPrice(originalPrice)}`}
       </span>
       <span className="text-lg font-bold text-orange-500">
         {saleLabel ?? `${currency}${formatPrice(salePrice)}`}

@@ -149,6 +149,8 @@ export const tripFormSchema = z.object({
   placeOfReturnDe: z.string().optional(),
 });
 
+export const maxSearchBudget = 10_000;
+
 export const tripSearchFormSchema = z.object({
   locale: z.enum(["en", "ru", "de", "tr"]).optional(),
   search: z.string().optional(),

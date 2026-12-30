@@ -41,7 +41,7 @@ try {
           slug, title_en, title_ru, title_de, description_en, description_ru, description_de,
           long_description_en, long_description_ru, long_description_de, assets_urls, travel_time,
           destination_id, adult_trip_price_in_cents, is_available, is_featured, duration, available_days,
-          service_format, is_vip, featured_on_homepage, is_recommended, badge, pricing_system,
+          service_format, is_vip, featured_on_homepage, is_recommended, badge, pricing_system, legacy_pricing_saved,
           dynamic_pricing, dynamic_advertised, pricing_revision
         ) values (
           ${`pricing-v2-${key.toLowerCase()}`}, ${scenario.titles.en!}, ${scenario.titles.ru!}, ${scenario.titles.de!},
@@ -52,9 +52,13 @@ try {
           '<p>Testen Sie die Ticketauswahl und den Gesamtpreis in der Testumgebung.</p>',
           ${["/hero1.jpg?type=image"]}, '09:00', 1, 0, true, true, '6 hours', ${days},
           ${privateTour ? "private" : "group"}, ${key === "package"}, ${privateTour}, ${key === "yacht"},
-          ${key === "group" ? "Wow Price" : null}, ${state.pricingSystem},
+          ${key === "group" ? "Wow Price" : null}, ${state.pricingSystem}, false,
           ${tx.json(state.dynamicPricing!)}, ${state.dynamicAdvertised ? tx.json(state.dynamicAdvertised) : null}, ${state.pricingRevision}
         ) returning id`;
+      if (key === "group") {
+        await tx`insert into reviews (trip_id, user_email, user_full_name, message, rating_value)
+          values (${tour!.id}, 'preview-rating@example.test', 'Preview Guest', 'Synthetic review for pricing preview.', 5)`;
+      }
       await tx`insert into trip_to_feature (trip_id, feature_id) values (${tour!.id}, ${feature!.id})`;
       await tx`insert into trip_to_trip_type (trip_id, trip_type_id) values (${tour!.id}, ${type!.id})`;
       if (key === "package") {
