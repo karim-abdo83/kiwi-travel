@@ -97,6 +97,20 @@ function track(name: string, locale: Locale) {
 
 function attachCallbacks(state: TawkSingletonState) {
   const api = (window.Tawk_API = window.Tawk_API || {});
+  api.customStyle = {
+    visibility: {
+      desktop: {
+        position: "br",
+        xOffset: 20,
+        yOffset: 20,
+      },
+      mobile: {
+        position: "br",
+        xOffset: 16,
+        yOffset: 16,
+      },
+    },
+  };
   api.onChatMaximized = () => track("live_chat_open", state.latestLocale);
   api.onChatStarted = () => track("live_chat_started", state.latestLocale);
   api.onOfflineSubmit = () => track("live_chat_offline_submit", state.latestLocale);
