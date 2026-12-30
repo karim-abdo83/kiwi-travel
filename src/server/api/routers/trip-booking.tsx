@@ -652,7 +652,7 @@ export const tripBookingRouter = createTRPCRouter({
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
       const notificationBooking = await ctx.db.transaction(async (tx) => {
-        await ctx.db
+        await tx
           .update(tripBooking)
           .set({
             status: "accepted",
@@ -837,7 +837,7 @@ export const tripBookingRouter = createTRPCRouter({
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
       const notificationBooking = await ctx.db.transaction(async (tx) => {
-        await ctx.db
+        await tx
           .update(tripBooking)
           .set({
             status: "done",
