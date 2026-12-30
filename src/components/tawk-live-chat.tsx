@@ -98,6 +98,7 @@ function track(name: string, locale: Locale) {
 function attachCallbacks(state: TawkSingletonState) {
   const api = (window.Tawk_API = window.Tawk_API || {});
   api.customStyle = {
+    zIndex: 40,
     visibility: {
       desktop: {
         position: "br",
