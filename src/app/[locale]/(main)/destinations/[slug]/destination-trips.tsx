@@ -1,5 +1,7 @@
 "use client";
 
+import { marketForLocale } from "@/lib/dynamic-pricing";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TripCardBadge } from "@/components/trip-card-badge";
@@ -103,6 +105,10 @@ export function DestinationTrips({
       return sortRecommendedTours(filteredTrips, { priority, off: offSlugs, last: lastSlugs });
     }
 
+    const market = marketForLocale(locale);
+    const sortPrice = (trip: (typeof filteredTrips)[number]) => trip.pricingSystem === "dynamic_v2"
+      ? market && trip.dynamicAdvertised?.[market]?.cents || null
+      : locale === "en" || locale === "de" ? trip.englishAdultTripPriceInCents ?? trip.adultTripPriceInCents : trip.adultTripPriceInCents;
     return [...filteredTrips].sort((a, b) => {
       switch (sortOption) {
         case "rating":
@@ -111,21 +117,13 @@ export function DestinationTrips({
             (originalOrder.get(a.id) ?? 0) - (originalOrder.get(b.id) ?? 0)
           );
         case "price-asc":
-          return (
-            (locale === "en" || locale === "de"
-              ? (a.englishAdultTripPriceInCents ?? a.adultTripPriceInCents) -
-                (b.englishAdultTripPriceInCents ?? b.adultTripPriceInCents)
-              : a.adultTripPriceInCents - b.adultTripPriceInCents) ||
-            (originalOrder.get(a.id) ?? 0) - (originalOrder.get(b.id) ?? 0)
-          );
-        case "price-desc":
-          return (
-            (locale === "en" || locale === "de"
-              ? (b.englishAdultTripPriceInCents ?? b.adultTripPriceInCents) -
-                (a.englishAdultTripPriceInCents ?? a.adultTripPriceInCents)
-              : b.adultTripPriceInCents - a.adultTripPriceInCents) ||
-            (originalOrder.get(a.id) ?? 0) - (originalOrder.get(b.id) ?? 0)
-          );
+        case "price-desc": {
+          const first = sortPrice(a);
+          const second = sortPrice(b);
+          if (first === null || second === null) return Number(first === null) - Number(second === null);
+          return (sortOption === "price-asc" ? first - second : second - first) ||
+            (originalOrder.get(a.id) ?? 0) - (originalOrder.get(b.id) ?? 0);
+        }
         default:
           return (
             (originalOrder.get(a.id) ?? 0) - (originalOrder.get(b.id) ?? 0)

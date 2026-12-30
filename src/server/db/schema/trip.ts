@@ -4,6 +4,7 @@ import { destination } from "./destination";
 import { days, tripBadges } from "@/validators/trip-schema";
 import { tripBooking } from "./trip-booking";
 import { review } from "./review";
+import type { DynamicAdvertised, DynamicPricing } from "@/lib/dynamic-pricing";
 import type { TicketPricing } from "@/lib/ticket-pricing";
 
 export const trip = pgTable("trips", (c) => ({
@@ -52,6 +53,11 @@ export const trip = pgTable("trips", (c) => ({
   partyPricesInCents: c.integer("party_prices_in_cents").array().notNull().default(sql`'{}'`),
   manualQuote: c.boolean("manual_quote").notNull().default(false),
   ticketPricing: c.jsonb("ticket_pricing").$type<TicketPricing>(),
+  pricingSystem: c.text("pricing_system", { enum: ["legacy", "dynamic_v2"] }).notNull().default("legacy"),
+  dynamicPricing: c.jsonb("dynamic_pricing").$type<DynamicPricing>(),
+  dynamicPricingDraft: c.jsonb("dynamic_pricing_draft").$type<DynamicPricing>(),
+  dynamicAdvertised: c.jsonb("dynamic_advertised").$type<NonNullable<DynamicAdvertised>>(),
+  pricingRevision: c.uuid("pricing_revision"),
   badge: c.text("badge", { enum: tripBadges }),
   isConfirmationRequired: c
     .boolean("is_confirmation_required")
@@ -82,7 +88,9 @@ export const trip = pgTable("trips", (c) => ({
   updatedAt: c
     .timestamp("updated_at", { withTimezone: true })
     .$onUpdate(() => new Date()),
-}));
+}), (t) => [
+  check("trips_pricing_system_check", sql`${t.pricingSystem} in ('legacy', 'dynamic_v2')`),
+]);
 
 export const tripPickupArea = pgTable("trip_pickup_areas", (c) => ({
   tripId: c.integer("trip_id").notNull().references(() => trip.id, { onDelete: "cascade" }),

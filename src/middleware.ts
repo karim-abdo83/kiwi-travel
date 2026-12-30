@@ -5,6 +5,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { kv } from "@vercel/kv";
 import { ipAddress } from "@vercel/functions";
 import { routing } from "./i18n/routing";
+import { isLocalPricingPreview } from "./lib/local-pricing-preview";
 import { hasAdminAccess } from "./lib/admin-auth";
 import { NextResponse } from "next/server";
 
@@ -41,7 +42,7 @@ export default clerkMiddleware(async (auth, req) => {
   const { sessionClaims } = await auth();
   const { pathname } = req.nextUrl;
 
-  if (isAdminRoute(req) && !hasAdminAccess(sessionClaims)) {
+  if (isAdminRoute(req) && !isLocalPricingPreview(req.headers) && !hasAdminAccess(sessionClaims)) {
     const { userId } = await auth.protect();
 
     if (userId) {

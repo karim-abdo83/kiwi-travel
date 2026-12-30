@@ -1,3 +1,7 @@
+import { dynamicPricingSchema, marketForLocale } from "@/lib/dynamic-pricing";
+import { activatePricing, changePricing, pricingAction, publicPricing } from "@/server/api/dynamic-pricing";
+import { TRPCError } from "@trpc/server";
+import { revalidatePath } from "next/cache";
 import { findTripSlugTransition } from "@/lib/seo/slug-redirects";
 import { pickupOptions } from "@/lib/pickup-pricing";
 import { germanTripCard } from "@/lib/seo/german-content";
@@ -45,12 +49,23 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 
+function revalidatePublicPrices() {
+  for (const page of [
+    "/[locale]", "/[locale]/destinations/[slug]", "/[locale]/trips/[slug]", "/[locale]/private-tours",
+    "/[locale]/google-ads/belek-excursions", "/[locale]/google-ads/side-excursions",
+  ]) revalidatePath(page, "page");
+}
+
+const publiclyPriced = or(eq(trip.pricingSystem, "legacy"), eq(trip.isAvailable, true));
+
 const cardPricingColumns = {
   serviceFormat: trip.serviceFormat,
   isVip: trip.isVip,
   manualQuote: trip.manualQuote,
   partyPricesInCents: trip.partyPricesInCents,
   ticketPricing: trip.ticketPricing,
+  pricingSystem: trip.pricingSystem,
+  dynamicAdvertised: trip.dynamicAdvertised,
 };
 const cardPricingFields = {
   serviceFormat: true,
@@ -58,6 +73,8 @@ const cardPricingFields = {
   manualQuote: true,
   partyPricesInCents: true,
   ticketPricing: true,
+  pricingSystem: true,
+  dynamicAdvertised: true,
 } as const;
 
 export const tripRouter = createTRPCRouter({
@@ -73,6 +90,7 @@ export const tripRouter = createTRPCRouter({
           },
         },
       },
+      extras: { hasPricingDraft: sql<boolean>`"trip"."dynamic_pricing_draft" is not null or ("trip"."pricing_system" = 'dynamic_v2' and "trip"."pricing_revision" is null)`.as("has_pricing_draft") },
       columns: {
         id: true,
         slug: true,
@@ -81,6 +99,9 @@ export const tripRouter = createTRPCRouter({
         titleRu: true,
         titleDe: true,
         adultTripPriceInCents: true,
+        pricingSystem: true,
+        dynamicAdvertised: true,
+        pricingRevision: true,
         isAvailable: true,
         isFeatured: true,
         serviceFormat: true,
@@ -112,6 +133,9 @@ export const tripRouter = createTRPCRouter({
           titleRu: true,
           adultTripPriceInCents: true,
           childTripPriceInCents: true,
+          pricingSystem: true,
+          dynamicAdvertised: true,
+          pricingRevision: true,
           childAge: true,
           infantAge: true,
           assetsUrls: true,
@@ -136,76 +160,108 @@ export const tripRouter = createTRPCRouter({
       }),
   ),
   adminCreate: adminProcedure
-    .input(tripFormSchema.superRefine(validateTripPrices))
+    .input(tripFormSchema.extend({
+      pricing: dynamicPricingSchema.optional(),
+      pricingSystem: z.enum(["legacy", "dynamic_v2"]).default("dynamic_v2"),
+      activate: z.boolean().default(false),
+    }).superRefine((input, ctx) => {
+      validateTripPrices(input, ctx, input.pricingSystem === "dynamic_v2");
+      if (input.pricingSystem === "dynamic_v2" && input.activate && !input.pricing) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pricing"], message: "Configure pricing before activating." });
+      }
+    }))
     .mutation(async ({ input, ctx }) => {
-      const { pickupAreas, ...tripInput } = input;
-      await ctx.db.transaction(async (tx) => {
-        const result = await tx
-          .insert(trip)
-          .values({
-            ...tripInput,
-            assetsUrls: input.assets,
-            adultTripPriceInCents: Math.floor(input.adultPrice * 100),
-            englishAdultTripPriceInCents:
-              input.englishAdultPrice === undefined
-                ? null
-                : Math.floor(input.englishAdultPrice * 100),
-            originalAdultTripPriceInCents:
-              input.originalPrice === undefined
-                ? null
-                : Math.floor(input.originalPrice * 100),
-            childTripPriceInCents: Math.floor(input.childPrice * 100),
-          })
-          .returning({ id: trip.id });
-
-        const tripId = result[0]!.id;
-        if (pickupAreas?.length) await tx.insert(tripPickupArea).values(pickupAreas.map((area) => ({ ...area, tripId })));
-
-        await tx.insert(tripToFeature).values(
-          input.features.map((featureId) => ({
-            tripId,
-            featureId,
-          })),
-        );
-
-        await tx.insert(tripToTripType).values(
-          input.tripTypes.map((tripTypeId) => ({
-            tripId,
-            tripTypeId,
-          })),
-        );
-      });
-
-      return {
-        message: "Created successfully",
+      const { pickupAreas, pricing, pricingSystem, activate, ...tripInput } = input;
+      const legacy = pricingSystem === "legacy";
+      const publishable = legacy || activate;
+      const pricingState = legacy ? { pricingSystem } : activate && pricing ? activatePricing(pricing) : {
+        pricingSystem: "dynamic_v2" as const, dynamicPricingDraft: pricing ?? null,
       };
+      const tripId = await ctx.db.transaction(async (tx) => {
+        const [result] = await tx.insert(trip).values({
+          ...tripInput,
+          ...pricingState,
+          isAvailable: publishable && input.isAvailable,
+          isFeatured: publishable && input.isFeatured,
+          assetsUrls: input.assets,
+          adultTripPriceInCents: legacy ? Math.floor(input.adultPrice * 100) : 0,
+          childTripPriceInCents: legacy ? Math.floor(input.childPrice * 100) : 0,
+          englishAdultTripPriceInCents: legacy && input.englishAdultPrice !== undefined ? Math.floor(input.englishAdultPrice * 100) : null,
+          originalAdultTripPriceInCents: legacy && input.originalPrice !== undefined ? Math.floor(input.originalPrice * 100) : null,
+          manualQuote: legacy && !!input.manualQuote,
+          ticketPricing: legacy ? input.ticketPricing : null,
+          partyPricesInCents: legacy ? input.partyPricesInCents : [],
+        }).returning({ id: trip.id });
+        const tripId = result!.id;
+        if (pickupAreas?.length) await tx.insert(tripPickupArea).values(pickupAreas.map((area) => ({ ...area, tripId })));
+        await tx.insert(tripToFeature).values(input.features.map((featureId) => ({ tripId, featureId })));
+        await tx.insert(tripToTripType).values(input.tripTypes.map((tripTypeId) => ({ tripId, tripTypeId })));
+        return tripId;
+      });
+      revalidatePublicPrices();
+      return { message: legacy ? "Trip created" : activate ? "Trip saved and pricing activated" : "Trip draft saved", tripId };
+    }),
+  adminSavePricing: adminProcedure
+    .input(z.object({ id: z.number().int(), updatedAt: z.date().nullable(), change: pricingAction }))
+    .mutation(async ({ input, ctx }) => {
+      const result = await ctx.db.transaction(async (tx) => {
+        const [current] = await tx.select().from(trip).where(eq(trip.id, input.id)).for("update");
+        if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+        if (current.updatedAt?.getTime() !== input.updatedAt?.getTime()) {
+          throw new TRPCError({ code: "CONFLICT", message: "This trip was updated. Reload the editor before saving pricing." });
+        }
+        const change = changePricing(current, input.change);
+        if (input.change.action === "restore") {
+          const pickupAreas = await tx.query.tripPickupArea.findMany({ where: eq(tripPickupArea.tripId, input.id) });
+          if (pickupAreas.length) {
+            const issues: string[] = [];
+            validateTripPrices({
+              ...current, pickupAreas, adultPrice: current.adultTripPriceInCents / 100,
+              englishAdultPrice: current.englishAdultTripPriceInCents === null ? undefined : current.englishAdultTripPriceInCents / 100,
+            }, { addIssue: (issue) => { if (issue.path?.[0] === "pickupAreas" && issue.message) issues.push(issue.message); }, path: [] });
+            if (issues.length) throw new TRPCError({ code: "BAD_REQUEST", message: issues.join("\n") });
+          }
+        }
+        const [updated] = await tx.update(trip).set(change).where(eq(trip.id, input.id)).returning({
+          pricingSystem: trip.pricingSystem, dynamicPricing: trip.dynamicPricing,
+          dynamicPricingDraft: trip.dynamicPricingDraft, updatedAt: trip.updatedAt,
+        });
+        return updated!;
+      });
+      if (input.change.action !== "draft") revalidatePublicPrices();
+      return result;
     }),
   adminUpdate: adminProcedure
-    .input(
-      tripFormSchema
-        .extend({ id: z.number().int() })
-        .superRefine(validateTripPrices),
-    )
+    .input(tripFormSchema.extend({
+      id: z.number().int(),
+      pricingSystem: z.enum(["legacy", "dynamic_v2"]).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
-      const { pickupAreas, ...tripInput } = input;
+      const { pickupAreas, pricingSystem, id, ...tripInput } = input;
       await ctx.db.transaction(async (tx) => {
-        await tx
-          .update(trip)
-          .set({
-            ...tripInput,
-            assetsUrls: input.assets,
-            adultTripPriceInCents: Math.floor(input.adultPrice * 100),
-            englishAdultTripPriceInCents:
-              input.englishAdultPrice === undefined
-                ? null
-                : Math.floor(input.englishAdultPrice * 100),
-            originalAdultTripPriceInCents:
-              input.originalPrice === undefined
-                ? null
-                : Math.floor(input.originalPrice * 100),
-            childTripPriceInCents: Math.floor(input.childPrice * 100),
-          })
-          .where(eq(trip.id, input.id));
+        const [current] = await tx.select().from(trip).where(eq(trip.id, id)).for("update");
+        if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+        if (pricingSystem !== undefined && pricingSystem !== current.pricingSystem) {
+          throw new TRPCError({ code: "CONFLICT", message: "This trip's pricing system changed. Reload the trip before editing." });
+        }
+        const dynamic = current.pricingSystem === "dynamic_v2";
+        tripFormSchema.superRefine((values, refinement) => validateTripPrices(values, refinement, dynamic)).parse(input);
+        if (dynamic && !current.pricingRevision && (input.isAvailable || input.isFeatured)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Activate Dynamic Tickets V2 before publishing or featuring this trip." });
+        }
+        const { adultPrice, englishAdultPrice, originalPrice, childPrice, childAge, infantAge,
+          manualQuote, partyPricesInCents, ticketPricing, ...details } = tripInput;
+        await tx.update(trip).set({
+          ...details,
+          assetsUrls: input.assets,
+          ...(dynamic ? {} : {
+            adultTripPriceInCents: Math.floor(adultPrice * 100),
+            englishAdultTripPriceInCents: englishAdultPrice === undefined ? null : Math.floor(englishAdultPrice * 100),
+            originalAdultTripPriceInCents: originalPrice === undefined ? null : Math.floor(originalPrice * 100),
+            childTripPriceInCents: Math.floor(childPrice * 100),
+            childAge, infantAge, manualQuote, partyPricesInCents, ticketPricing,
+          }),
+        }).where(eq(trip.id, id));
 
         if (pickupAreas !== undefined) {
           await tx.delete(tripPickupArea).where(eq(tripPickupArea.tripId, input.id));
@@ -235,6 +291,7 @@ export const tripRouter = createTRPCRouter({
         );
       });
 
+      revalidatePublicPrices();
       return {
         message: "Updated successfully",
       };
@@ -284,45 +341,27 @@ export const tripRouter = createTRPCRouter({
     }),
   listRssFeed: publicProcedure
     .input(z.enum(["en", "ru"]))
-    .query(({ ctx, input }) =>
-      ctx.db.query.trip
-        .findMany({
-          columns:
-            input === "en"
-              ? {
-                  id: true,
-                  slug: true,
-                  createdAt: true,
-                  titleEn: true,
-                  descriptionEn: true,
-                  adultTripPriceInCents: true,
-                }
-              : {
-                  id: true,
-                  slug: true,
-                  createdAt: true,
-                  titleRu: true,
-                  descriptionRu: true,
-                  adultTripPriceInCents: true,
-                },
-          orderBy: (fields, { desc }) => desc(fields.isFeatured),
-          limit: 500,
-        })
-        .then((res) =>
-          res.map((item) => ({
-            id: item.id,
-            slug: item.slug,
-            price: Math.floor(item.adultTripPriceInCents / 100),
-            createdAt: item.createdAt,
-            title: ("titleEn" in item
-              ? item.titleEn
-              : (item as any).titleRu) as string,
-            description: ("descriptionEn" in item
-              ? item.descriptionEn
-              : (item as any).descriptionRu) as string,
-          })),
-        ),
-    ),
+    .query(async ({ ctx, input }) => {
+      const market = marketForLocale(input)!;
+      const records = await ctx.db.query.trip.findMany({
+        columns: { id: true, slug: true, createdAt: true, titleEn: true, titleRu: true,
+          descriptionEn: true, descriptionRu: true, pricingSystem: true,
+          adultTripPriceInCents: true, dynamicAdvertised: true },
+        where: or(eq(trip.pricingSystem, "legacy"), and(eq(trip.isAvailable, true), sql`${trip.dynamicAdvertised} is not null`)),
+        orderBy: (fields, { desc }) => desc(fields.isFeatured),
+        limit: 500,
+      });
+      return records.map((item) => {
+        const advertised = item.pricingSystem === "dynamic_v2" ? item.dynamicAdvertised?.[market] : undefined;
+        return {
+          id: item.id, slug: item.slug, createdAt: item.createdAt,
+          price: advertised ? advertised.cents / 100 : Math.floor(item.adultTripPriceInCents / 100),
+          currency: advertised?.currency ?? "USD",
+          title: input === "en" ? item.titleEn : item.titleRu,
+          description: input === "en" ? item.descriptionEn : item.descriptionRu,
+        };
+      });
+    }),
   listSearch: publicProcedure
     .input(tripSearchFormSchema)
     .query(async ({ ctx, input }) => {
@@ -336,14 +375,18 @@ export const tripRouter = createTRPCRouter({
           ? inArray(tripToTripType.tripTypeId, input.types)
           : undefined;
 
+      const market = marketForLocale(input.locale ?? "ru");
+      const filterPrice = sql<number>`case when ${trip.pricingSystem} = 'dynamic_v2'
+        then (${trip.dynamicAdvertised} -> ${market ?? "unsupported"} ->> 'cents')::int
+        else ${trip.adultTripPriceInCents} end`;
       const priceLowerCondition =
         input.price?.lower !== undefined
-          ? gte(trip.adultTripPriceInCents, input.price.lower * 100)
+          ? gte(filterPrice, input.price.lower * 100)
           : undefined;
 
       const priceGreaterCondition =
         input.price?.greater !== undefined
-          ? lte(trip.adultTripPriceInCents, input.price.greater * 100)
+          ? lte(filterPrice, input.price.greater * 100)
           : undefined;
 
       const destinationsCondition =
@@ -357,6 +400,7 @@ export const tripRouter = createTRPCRouter({
           : undefined;
 
       const conditions = and(
+        publiclyPriced,
         tourSearchConditions(input.search, input.format),
         dateCondition,
         typeCondition,
@@ -446,13 +490,15 @@ export const tripRouter = createTRPCRouter({
             const { reviewsCount, reviewsValue } =
               calculateReviewsValueAndCount(item.id);
 
-            return {
+            return publicPricing({
               id: item.id,
               serviceFormat: item.serviceFormat,
               isVip: item.isVip,
               manualQuote: item.manualQuote,
               partyPricesInCents: item.partyPricesInCents,
               ticketPricing: item.ticketPricing,
+              pricingSystem: item.pricingSystem,
+              dynamicAdvertised: item.dynamicAdvertised,
               adultTripPriceInCents: item.priceInCents,
               englishAdultTripPriceInCents: item.englishPriceInCents,
               slug: item.slug,
@@ -482,7 +528,7 @@ export const tripRouter = createTRPCRouter({
               image: mainImage(item.assets),
               reviewsValue,
               reviewsCount,
-            };
+            });
           }),
         }));
     }),
@@ -561,7 +607,7 @@ export const tripRouter = createTRPCRouter({
         .where(and(eq(review.isHiddenByAdmin, false), inArray(review.tripId, rows.map(({ id }) => id))))
         .groupBy(review.tripId);
       const ratingsById = new Map(ratings.map(({ tripId, ...rating }) => [tripId, rating]));
-      return rows.map(({ assets, ...row }) => ({
+      return rows.map(({ assets, ...row }) => publicPricing({
         ...row,
         image: mainImage(assets),
         ...(ratingsById.get(row.id) ?? { reviewsValue: 0, reviewsCount: 0 }),
@@ -571,7 +617,7 @@ export const tripRouter = createTRPCRouter({
     async ({ ctx }) =>
       await ctx.db.query.trip
         .findMany({
-          where: ({ isFeatured }, { eq }) => eq(isFeatured, true),
+          where: and(eq(trip.isFeatured, true), publiclyPriced),
           columns: {
             ...cardPricingFields,
             id: true,
@@ -603,13 +649,15 @@ export const tripRouter = createTRPCRouter({
               item.reviews.reduce((acc, curr) => acc + curr.ratingValue, 0) /
               item.reviews.length;
 
-            return {
+            return publicPricing({
               id: item.id,
               serviceFormat: item.serviceFormat,
               isVip: item.isVip,
               manualQuote: item.manualQuote,
               partyPricesInCents: item.partyPricesInCents,
               ticketPricing: item.ticketPricing,
+              pricingSystem: item.pricingSystem,
+              dynamicAdvertised: item.dynamicAdvertised,
               adultTripPriceInCents: item.adultTripPriceInCents,
               englishAdultTripPriceInCents: item.englishAdultTripPriceInCents,
               slug: item.slug,
@@ -632,7 +680,7 @@ export const tripRouter = createTRPCRouter({
               reviewsCount: item.reviews.length,
               image: mainImage(item.assetsUrls),
               reviewsValue: isNaN(_reviewsValue) ? 0 : _reviewsValue,
-            };
+            });
           }),
         ),
   ),
@@ -654,6 +702,7 @@ export const tripRouter = createTRPCRouter({
         eligibleGroup: sql<boolean>`coalesce(${and(eq(trip.isAvailable, true), eq(trip.destinationId, primary.id), tourCategoryCondition("group"))}, false)`,
         eligiblePrivateVip: sql<boolean>`coalesce(${and(eq(trip.isAvailable, true), tourCategoryCondition("private-vip"))}, false)`,
       }).from(trip).where(and(
+        publiclyPriced,
         or(eq(trip.destinationId, primary.id), allowMapped ? matchesPickupDestination(primary.id) : undefined),
         filtered ? tourSearchConditions("", input.format) : undefined,
       ));
@@ -703,7 +752,7 @@ export const tripRouter = createTRPCRouter({
       return {
         ...place,
         trips: records.filter((record) => !germanCards || record.destinationId === primary.id || germanTripCard(record))
-          .map(({ reviews, titleDe, descriptionDe, ...record }) => ({
+          .map(({ reviews, titleDe, descriptionDe, ...record }) => publicPricing({
             ...record,
             eligibleGroup: eligibilityById.get(record.id)?.eligibleGroup ?? false,
             eligiblePrivateVip: eligibilityById.get(record.id)?.eligiblePrivateVip ?? false,
@@ -749,6 +798,7 @@ export const tripRouter = createTRPCRouter({
     async ({ ctx, input }) =>
       await ctx.db.query.trip.findFirst({
         where: ({ id }, { eq }) => eq(id, input),
+        columns: { dynamicPricingDraft: false },
         with: {
           tripTypes: {
             with: {
@@ -769,7 +819,7 @@ export const tripRouter = createTRPCRouter({
             where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),
           },
         },
-      }),
+      }).then((record) => record && publicPricing(record)),
   ),
   pickupOptions: publicProcedure
     .input(z.object({ tripId: z.number().int(), locale: z.enum(["en", "ru", "de", "tr"]) }))
@@ -791,6 +841,7 @@ export const tripRouter = createTRPCRouter({
             ? or(eq(slug, input), and(eq(id, transition.id), inArray(slug, [transition.oldSlug, transition.newSlug])))
             : eq(slug, input),
         orderBy: ({ slug }) => sql`(${slug} = ${input}) desc`,
+        columns: { dynamicPricingDraft: false },
         with: {
           tripTypes: {
             with: {
@@ -811,7 +862,7 @@ export const tripRouter = createTRPCRouter({
             where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),
           },
         },
-      });
+      }).then((record) => record && publicPricing(record));
     },
   ),
   similar: publicProcedure.input(z.object({
@@ -850,6 +901,7 @@ export const tripRouter = createTRPCRouter({
     if (!ids.length) return [];
     const records = await ctx.db.query.trip.findMany({
       where: inArray(trip.id, ids),
+      columns: { dynamicPricing: false, dynamicPricingDraft: false, pricingRevision: false },
       with: {
         reviews: {
           where: ({ isHiddenByAdmin }, { eq }) => eq(isHiddenByAdmin, false),
@@ -857,7 +909,7 @@ export const tripRouter = createTRPCRouter({
         },
       },
     });
-    return records.map(({ reviews, ...record }) => ({
+    return records.map(({ reviews, ...record }) => publicPricing({
       ...record,
       reviewsCount: reviews.length,
       reviewsValue: reviews.length

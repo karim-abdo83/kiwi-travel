@@ -1,5 +1,8 @@
 "use client";
 
+import { AdvertisedTicketPrice } from "@/components/trip-card-price";
+import { DynamicBookingCalculator, DynamicQuoteSummary } from "@/components/dynamic-booking-calculator";
+import { quoteDynamic, type CustomerDynamicPricing, type DynamicAdvertisedPrice, type DynamicSelection } from "@/lib/dynamic-pricing";
 import { pickupCurrency, pickupFee, pickupLabels, type PickupOption } from "@/lib/pickup-pricing";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -63,6 +66,9 @@ import { formatRating } from "@/lib/utils";
 import { TripPrice } from "@/components/trip-price";
 import { groupCardPriceLabel, type groupCardPrice } from "@/lib/group-card-price";
 interface BookingFormProps {
+  dynamic?: boolean;
+  advertised?: DynamicAdvertisedPrice;
+  dynamicPricing?: CustomerDynamicPricing;
   ticketPricing: TicketPricing | null;
   partyPrices: number[];
   manualQuote: boolean;
@@ -84,6 +90,9 @@ interface BookingFormProps {
 }
 
 const BookingForm = ({
+  dynamic,
+  advertised,
+  dynamicPricing,
   ticketPricing,
   partyPrices,
   manualQuote,
@@ -106,7 +115,7 @@ const BookingForm = ({
   const t = useTranslations("TripDetailsPage.bookingForm");
   const locale = useLocale();
   const ticketPlan = ticketPlanForLocale(ticketPricing, locale);
-  const quoteOnly = privateToursEnabled && manualQuote;
+  const quoteOnly = dynamic ? !dynamicPricing : privateToursEnabled && manualQuote;
   const tierPrices = privateToursEnabled ? partyPrices : [];
   const minimumTierPrice = tierPrices.length ? Math.min(...tierPrices) / 100 : undefined;
   const { isSignedIn, isLoaded } = useAuth();
@@ -128,7 +137,10 @@ const BookingForm = ({
       <CardContent className="space-y-0 p-0">
         {/* <Button onClick={() => testMutate()}>Test Email</Button> */}
         {/* Price Header Section */}
-        {!quoteOnly && (groupStartingPrice || !ticketPlan) && <div className="px-6 pb-4 pt-6">
+        {dynamic && <div className="px-6 pb-4 pt-6">
+          {advertised ? <AdvertisedTicketPrice price={advertised} locale={locale} /> : <span className="font-semibold">{quoteLabel(locale)}</span>}
+        </div>}
+        {!dynamic && !quoteOnly && (groupStartingPrice || !ticketPlan) && <div className="px-6 pb-4 pt-6">
           {!groupStartingPrice && <div className="mb-1 text-lg text-gray-500">{t("priceFrom")}</div>}
           <div className="space-y-2">
             <div className="space-y-3">
@@ -201,7 +213,8 @@ const BookingForm = ({
         }
         {/* Action Buttons */}
         <div className="space-y-3 px-6">
-          {!(privateToursEnabled && manualQuote) && <BookingSubmitDialog
+          {!quoteOnly && <BookingSubmitDialog
+            dynamicPricing={dynamicPricing}
             ticketPlan={ticketPlan}
             groupPackage={groupPackage}
             availablePickupAreas={availablePickupAreas}
@@ -251,7 +264,7 @@ const BookingForm = ({
             <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
               <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0020.885 3.488" />
             </svg>
-            {privateToursEnabled && manualQuote ? quoteLabel(locale) : t("contactViaWhatsApp")}
+            {quoteOnly ? quoteLabel(locale) : t("contactViaWhatsApp")}
           </TrackedContactLink>
         </div>
         {/* Features Section */}
@@ -313,6 +326,7 @@ const BookingForm = ({
 };
 
 interface BookingSubmitDialog {
+  dynamicPricing?: CustomerDynamicPricing;
   ticketPlan?: TicketPlan;
   groupPackage?: GroupPackage;
   availablePickupAreas: PickupOption[];
@@ -330,6 +344,7 @@ interface BookingSubmitDialog {
 }
 
 const BookingSubmitDialog = ({
+  dynamicPricing,
   ticketPlan,
   groupPackage,
   availablePickupAreas,
@@ -351,7 +366,10 @@ const BookingSubmitDialog = ({
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [pickupId, setPickupId] = useState(availablePickupAreas[0]?.destinationId);
   const [ticketSelection, setTicketSelection] = useState<TicketSelection>({});
+  const [dynamicSelection, setDynamicSelection] = useState<DynamicSelection>({ lines: [] });
+  const dynamicQuote = dynamicPricing ? quoteDynamic(dynamicPricing.plan, dynamicSelection, dynamicPricing.locale) : null;
   const ticketQuote = ticketPlan ? quoteTickets(ticketPlan, ticketSelection, locale, groupPackage) : null;
+  const bookingTicketQuote = dynamicQuote ?? ticketQuote;
   const ticketMoney = new Intl.NumberFormat(locale, { style: "currency", currency: groupPackage?.currency ?? ticketPlan?.currency ?? "USD" });
   const invalidTickets = ({ ru: "Выберите доступное количество билетов.", de: "Wählen Sie eine verfügbare Ticketanzahl.", en: "Select an available number of tickets." } as Record<string, string>)[locale] ?? "Select an available number of tickets.";
 
@@ -386,6 +404,7 @@ const BookingSubmitDialog = ({
         date: undefined,
       });
       setTicketSelection({});
+      setDynamicSelection({ lines: [] });
       setOpen(false);
     },
     onError: ({ message }) => {
@@ -419,13 +438,13 @@ const BookingSubmitDialog = ({
 
   // Calculate total price based on traveler types
   const paid = adults + children;
-  const groupTotal = groupPackage && !ticketPlan ? packageTotal(groupPackage, paid, paid + infants) : undefined;
-  const tier = groupPackage ? undefined : partyPrice(partyPrices, adults, children, infants);
+  const groupTotal = !dynamicPricing && groupPackage && !ticketPlan ? packageTotal(groupPackage, paid, paid + infants) : undefined;
+  const tier = dynamicPricing || groupPackage ? undefined : partyPrice(partyPrices, adults, children, infants);
   const adultUnit = tier === undefined ? adultPrice : tier / 100;
   const childUnit = tier === undefined ? (childPrice ?? 0) : tier / 100;
-  const adultTotal = adultUnit * adults;
-  const childTotal = childUnit * children;
-  const totalPrice = (adultTotal + childTotal).toFixed(2);
+  const adultTotal = dynamicPricing ? 0 : adultUnit * adults;
+  const childTotal = dynamicPricing ? 0 : childUnit * children;
+  const totalPrice = dynamicPricing ? undefined : (adultTotal + childTotal).toFixed(2);
   const currencySymbol = partyPrices.length === 0 && standardCurrency === "EUR" ? "€" : "$";
   const expectedGroupTotal = typeof groupTotal === "number" && groupPackage
     ? { cents: groupTotal, currency: groupPackage.currency } : undefined;
@@ -435,8 +454,10 @@ const BookingSubmitDialog = ({
   const feeCurrency = pickupCurrency(locale);
   const pickupMoney = new Intl.NumberFormat(locale, { style: "currency", currency: feeCurrency });
   const fee = pickup ? pickupFee(pickup, feeCurrency) : 0;
-  const baseInCents = ticketQuote?.totalPriceInCents ?? groupTotal ?? Math.round(Number(totalPrice) * 100);
-  const expectedPickupTotal = pickup ? { currency: feeCurrency, cents: baseInCents + fee } : undefined;
+  const baseInCents = bookingTicketQuote?.totalPriceInCents ?? groupTotal ??
+    (totalPrice === undefined ? undefined : Math.round(Number(totalPrice) * 100));
+  const expectedPickupTotal = pickup && baseInCents !== undefined
+    ? { currency: feeCurrency, cents: baseInCents + fee } : undefined;
 
   const handleIncreaseCount = (
     field: "adultsCount" | "childrenCount" | "infantsCount",
@@ -458,8 +479,10 @@ const BookingSubmitDialog = ({
     }
   };
 
+  const invalidSelection = !!(ticketPlan || dynamicPricing) && !bookingTicketQuote;
+
   function onSubmit(data: TripBookingFormValues) {
-    if (isPending || groupTotal === null || (ticketPlan && !ticketQuote) || (availablePickupAreas.length && !pickup)) return;
+    if (isPending || groupTotal === null || invalidSelection || (availablePickupAreas.length && !pickup)) return;
 
     if (!isSignedIn && !data.email) {
       form.setError("email", {
@@ -480,10 +503,10 @@ const BookingSubmitDialog = ({
       pricingLocale: bookingLocale,
       ...(pickup ? { pickupDestinationId: pickup.destinationId, expectedPickupTotal } : {}),
       ...(expectedGroupTotal ? { expectedTicketTotal: expectedGroupTotal } : {}),
-      ...(ticketQuote ? {
-        ticketSelection,
-        expectedTicketTotal: { currency: ticketQuote.currency, cents: ticketQuote.totalPriceInCents },
-        adultsCount: ticketQuote.people,
+      ...(bookingTicketQuote ? {
+        ...(dynamicPricing ? { dynamicSelection, pricingRevision: dynamicPricing.revision } : { ticketSelection }),
+        expectedTicketTotal: { currency: bookingTicketQuote.currency, cents: bookingTicketQuote.totalPriceInCents },
+        adultsCount: bookingTicketQuote.people,
         childrenCount: 0,
         infantsCount: 0,
       } : {}),
@@ -687,7 +710,10 @@ const BookingSubmitDialog = ({
               <Label className="mb-2 block text-sm font-medium">
                 {t("travelersCount")}
               </Label>
-              {ticketPlan ? (
+              {dynamicPricing ? (
+                <DynamicBookingCalculator plan={dynamicPricing.plan} locale={dynamicPricing.locale}
+                  value={dynamicSelection} onChange={setDynamicSelection} />
+              ) : ticketPlan ? (
                 <Card className="space-y-3 p-3">
                   {ticketPlan.categories.map((category) => {
                     const label = category.labels[locale as keyof typeof category.labels] ?? category.labels.en ?? category.labels.ru;
@@ -896,7 +922,9 @@ const BookingSubmitDialog = ({
               </label>
             )}
 
-            {ticketPlan ? (
+            {dynamicPricing ? (
+              <DynamicQuoteSummary quote={dynamicQuote} locale={dynamicPricing.locale} pickup={!!pickup} />
+            ) : ticketPlan ? (
               <Card className="space-y-2 p-3" aria-live="polite">
                 {ticketQuote ? <>
                   {ticketQuote.items.map((item) => (
@@ -964,7 +992,7 @@ const BookingSubmitDialog = ({
               </div>
             </Card>}
 
-            {pickup && expectedPickupTotal && (!ticketPlan || ticketQuote) && groupTotal !== null && (
+            {pickup && expectedPickupTotal && !invalidSelection && groupTotal !== null && (
               <Card className="space-y-2 p-3" aria-live="polite">
                 <div className="flex justify-between gap-3">
                   <span>{pickupText.fee} · {pickup.label}</span>
@@ -980,7 +1008,7 @@ const BookingSubmitDialog = ({
             <DialogFooter>
               <Button
                 id={`book-trip-inside-dialog-id-${tripId}`}
-                disabled={isPending || groupTotal === null || (!!ticketPlan && !ticketQuote) || (!!availablePickupAreas.length && !pickup)}
+                disabled={isPending || groupTotal === null || invalidSelection || (!!availablePickupAreas.length && !pickup)}
                 type="submit"
                 className="w-full"
               >

@@ -12,6 +12,7 @@ import { ZodError } from "zod";
 
 import { db } from "@/server/db";
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { isLocalPricingPreview } from "@/lib/local-pricing-preview";
 import { hasAdminAccess } from "@/lib/admin-auth";
 
 /**
@@ -98,7 +99,8 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
   return result;
 });
 
-const adminMiddleware = t.middleware(async ({ next }) => {
+const adminMiddleware = t.middleware(async ({ ctx, next }) => {
+  if (isLocalPricingPreview(ctx.headers)) return next();
   const { sessionClaims } = await auth();
 
   if (hasAdminAccess(sessionClaims)) return next();

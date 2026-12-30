@@ -31,13 +31,13 @@ export function TripResults() {
   const { searchValue, isExtraFiltersOpen } = use(SearchContext);
   const [pageIndex, setPageIndex] = useState(0);
 
+  const locale = useLocale() as "en" | "ru" | "de" | "tr";
+
   const { data, isLoading } = api.trip.listSearch.useQuery(
-    Object.assign(searchValue, {
-      page: pageIndex,
-    }),
+    { ...searchValue, page: pageIndex, locale },
+    { staleTime: 0 },
   );
 
-  const locale = useLocale();
 
   if (!data || isLoading) {
     return (

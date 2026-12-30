@@ -1,5 +1,6 @@
 "use client";
 
+import { AdvertisedTicketPrice } from "@/components/trip-card-price";
 import { matchesDashboardTour } from "@/lib/dashboard-tour-search";
 import { useState } from "react";
 import { Link } from "@/i18n/routing";
@@ -55,6 +56,7 @@ export function TripsList({ privateToursOnly = false }: { privateToursOnly?: boo
 
   const [tripToDelete, setTripToDelete] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [pricingFilter, setPricingFilter] = useState("all");
 
   const handleDelete = () => {
     if (tripToDelete) {
@@ -111,7 +113,23 @@ export function TripsList({ privateToursOnly = false }: { privateToursOnly?: boo
     {
       accessorKey: "price",
       header: "Price",
-      cell: ({ row }) => "$" + row.original.adultTripPriceInCents / 100,
+      cell: ({ row }) => {
+        const current = row.original;
+        if (current.pricingSystem === "legacy") return "$" + current.adultTripPriceInCents / 100;
+        if (!current.pricingRevision) return "Draft";
+        return current.dynamicAdvertised ? <div className="space-y-2">
+          <AdvertisedTicketPrice price={current.dynamicAdvertised.ru} locale="ru" />
+          <AdvertisedTicketPrice price={current.dynamicAdvertised.enDe} locale="en" />
+        </div> : "Price on Request";
+      },
+    },
+    {
+      accessorKey: "pricingSystem",
+      header: "Pricing",
+      cell: ({ row }) => [
+        row.original.pricingSystem === "legacy" ? "Legacy" : row.original.pricingRevision ? "Dynamic V2" : null,
+        row.original.hasPricingDraft ? "Draft" : null,
+      ].filter(Boolean).join(" · "),
     },
     {
       accessorKey: "isAvailable",
@@ -212,11 +230,24 @@ export function TripsList({ privateToursOnly = false }: { privateToursOnly?: boo
         {isUpdatingTripSlug ? "Updating..." : 'Update Slugs'}
       </Button> */}
                 
+      <label className="mb-3 flex flex-wrap items-center gap-2 text-sm font-medium">
+        Pricing status
+        <select className="rounded-md border bg-background px-3 py-2" value={pricingFilter}
+          onChange={(event) => setPricingFilter(event.target.value)}>
+          <option value="all">All</option>
+          <option value="legacy">Legacy</option>
+          <option value="dynamic_v2">Dynamic V2</option>
+          <option value="draft">Draft</option>
+        </select>
+      </label>
       <DataTable
         columns={columns}
         hiddenColumns={["titleEn"]}
         data={(data ?? []).filter(
-          (trip) => !privateToursOnly || trip.serviceFormat === "private" || trip.isVip,
+          (trip) => (!privateToursOnly || trip.serviceFormat === "private" || trip.isVip) &&
+            (pricingFilter === "all" || pricingFilter === "draft" && trip.hasPricingDraft ||
+              pricingFilter === "legacy" && trip.pricingSystem === "legacy" ||
+              pricingFilter === "dynamic_v2" && trip.pricingSystem === "dynamic_v2" && !!trip.pricingRevision),
         )}
         searchColumn="titleEn"
         searchPlaceholder="Search by title, slug or tour URL"

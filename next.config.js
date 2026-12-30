@@ -80,12 +80,16 @@ const config = {
   async headers() {
     const headers = [
       {
-        // Admin booking and media procedures may be included in tRPC batches.
-        source: "/api/trpc/:procedures([^/]*(?:media(?:[.]|%2[eE])|tripBooking(?:[.]|%2[eE])admin)[^/]*)",
+        // Pricing and admin data must stay fresh, including in tRPC batches.
+        source: "/api/trpc/:procedures([^/]*(?:media(?:[.]|%2[eE])|trip(?:[.]|%2[eE])(?:admin|list|view|similar|pickupOptions)|tripBooking(?:[.]|%2[eE])admin)[^/]*)",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },
       {
-        source: "/api/:path((?!trpc/[^/]*(?:media(?:[.]|%2[eE])|tripBooking(?:[.]|%2[eE])admin)).*)",
+        source: "/api/feed-:locale(en|ru)",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
+        source: "/api/:path((?!feed-(?:ru|en)$|trpc/[^/]*(?:media(?:[.]|%2[eE])|trip(?:[.]|%2[eE])(?:admin|list|view|similar|pickupOptions)|tripBooking(?:[.]|%2[eE])admin)).*)",
         headers: [
           {
             key: "Cache-Control",

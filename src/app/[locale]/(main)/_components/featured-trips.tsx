@@ -35,7 +35,7 @@ export default function FeaturedTrips() {
   const { data: featuredTrips, isLoading } = api.trip.listFeatured.useQuery(
     undefined,
     {
-      refetchOnWindowFocus: false,
+      staleTime: 0,
     },
   );
 
