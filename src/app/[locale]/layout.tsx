@@ -22,6 +22,7 @@ import {
   yandexCounterScript,
 } from "./scripts";
 import { AttributionTracker } from "@/components/attribution-tracker";
+import { TawkLiveChat } from "@/components/tawk-live-chat";
 
 export const metadata: Metadata = {
   title: "Karim Tour",
@@ -158,6 +159,7 @@ export default async function RootLayout({
         </noscript>}
         <NextIntlClientProvider>
           <Providers locale={locale}>
+            <TawkLiveChat locale={locale} />
             <Suspense>
               <UTSSR />
             </Suspense>
