@@ -23,8 +23,9 @@ export const tripBadges = [
 export const maxPartyPriceTiers = 12;
 
 export function validateTripPrices(
-  values: { destinationId: number; pickupAreas?: { destinationId: number }[]; partyPricesInCents?: number[]; adultPrice: number; originalPrice?: number; englishAdultPrice?: number; serviceFormat?: string | null; isVip?: boolean; ticketPricing?: z.infer<typeof ticketPricingSchema> | null },
+  values: { destinationId: number; pickupAreas?: { destinationId: number }[]; partyPricesInCents?: number[]; adultPrice: number; childPrice?: number; originalPrice?: number; englishAdultPrice?: number; serviceFormat?: string | null; isVip?: boolean; ticketPricing?: z.infer<typeof ticketPricingSchema> | null },
   ctx: z.RefinementCtx,
+  dynamic = false,
 ) {
   if (values.pickupAreas?.length) {
     const ids = values.pickupAreas.map((area) => area.destinationId);
@@ -33,13 +34,17 @@ export function validateTripPrices(
       ? "Pickup areas require a Private or VIP tour"
       : ids.includes(values.destinationId) || new Set(ids).size !== ids.length
         ? "Choose distinct pickup areas other than the primary destination"
-        : pricing?.ru && pricing.ru.currency !== "USD" || pricing?.enDe && pricing.enDe.currency !== "EUR"
+        : !dynamic && (pricing?.ru && pricing.ru.currency !== "USD" || pricing?.enDe && pricing.enDe.currency !== "EUR")
           ? "Pickup areas require a USD Russian plan and an EUR English/German plan when ticket plans are used"
-          : !pricing?.enDe && (values.englishAdultPrice === undefined ||
+          : !dynamic && !pricing?.enDe && (values.englishAdultPrice === undefined ||
               (!pricing?.package && !!values.partyPricesInCents?.length))
             ? "Set an EUR ticket plan or Package Pricing for legacy group tiers, or an EUR base price for standard pricing"
             : undefined;
     if (invalid) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pickupAreas"], message: invalid });
+  }
+  if (dynamic) return;
+  for (const field of ["adultPrice", "childPrice"] as const) {
+    if (values[field] !== undefined && values[field] <= 0) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: "Enter a positive price" });
   }
   if (values.ticketPricing?.package) {
     if (values.serviceFormat !== "private" && !values.isVip) {
@@ -119,7 +124,7 @@ export const tripFormSchema = z.object({
     .positive("Destination ID must be a positive integer"),
   adultPrice: z
     .number({ message: "Adult price is required" })
-    .positive("Adult price must be a positive number"),
+    .nonnegative("Adult price cannot be negative"),
   englishAdultPrice: z
     .number({ message: "English price must be a number" })
     .positive("English price must be a positive number")
@@ -130,7 +135,7 @@ export const tripFormSchema = z.object({
     .optional(),
   childPrice: z
     .number({ message: "Child price is required" })
-    .positive("Child price must be a positive number"),
+    .nonnegative("Child price cannot be negative"),
   childAge: z.string(),
   infantAge: z.string(),
   //
@@ -144,7 +149,10 @@ export const tripFormSchema = z.object({
   placeOfReturnDe: z.string().optional(),
 });
 
+export const maxSearchBudget = 10_000;
+
 export const tripSearchFormSchema = z.object({
+  locale: z.enum(["en", "ru", "de", "tr"]).optional(),
   search: z.string().optional(),
   format: z.enum(["all", "group", "private-vip"]).optional(),
   date: z.date().min(new Date()).optional(),

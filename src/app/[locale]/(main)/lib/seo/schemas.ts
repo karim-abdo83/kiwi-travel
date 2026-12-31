@@ -63,10 +63,10 @@ export function generateTripSchema({ trip, locale, baseUrl }: any) {
       name: "Karim Tour",
     },
 
-    offers: {
+    offers: trip.price === null ? undefined : {
       "@type": "Offer",
       price: (trip.price / 100).toFixed(2),
-      priceCurrency: "EUR",
+      priceCurrency: trip.priceCurrency ?? "EUR",
       availability: "https://schema.org/InStock",
     },
 

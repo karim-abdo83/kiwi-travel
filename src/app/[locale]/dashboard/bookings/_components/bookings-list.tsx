@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingTicketSummary } from "@/components/dashboard/booking-ticket-summary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
@@ -165,15 +166,7 @@ export const BookingsList = () => {
     {
       id: "travelersCount",
       header: "Travelers Count",
-      cell: ({ row }) => (
-        <>
-          {row.original.adultsCount}
-          {row.original.childrenCount !== 0 &&
-            ` + ${row.original.childrenCount} children`}
-          {row.original.infantsCount !== 0 &&
-            ` + ${row.original.infantsCount} infants`}
-        </>
-      ),
+      cell: ({ row }) => <BookingTicketSummary booking={row.original} />,
     },
     {
       id: "pickup",

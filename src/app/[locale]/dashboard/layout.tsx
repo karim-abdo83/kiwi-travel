@@ -19,13 +19,13 @@ export default function DashboardLayout({
   return (
     <SidebarProvider>
       <div className="flex min-h-screen flex-col">
+        <FloatingMenuButton />
         <DashboardSidebar />
         <LoadingContainer>
           <main className="flex-1 p-4 pt-8 lg:ml-64">
             {children}
           </main>
         </LoadingContainer>
-        <FloatingMenuButton />
       </div>
     </SidebarProvider>
   );

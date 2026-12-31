@@ -1,3 +1,5 @@
+import type { quoteDynamic } from "@/lib/dynamic-pricing";
+import { pricingLabels } from "@/lib/dynamic-pricing-labels";
 import { pickupLabels, type PickupSnapshot } from "@/lib/pickup-pricing";
 
 export type BookingNotificationLocale = "ru" | "en" | "de";
@@ -47,6 +49,7 @@ export interface BookingTelegramPayload {
   totalPriceInCents: number;
   currency: BookingCurrency;
   pickupSnapshot?: PickupSnapshot | null;
+  tickets?: NonNullable<ReturnType<typeof quoteDynamic>>;
   appUrl: string;
 }
 
@@ -290,6 +293,20 @@ export function buildBookingTelegramMessage(
     payload.currency,
   );
 
+  const tickets = payload.tickets;
+  const ticketDetails = (language: "ru" | "en") => {
+    if (!tickets) return "";
+    const labels = pricingLabels(language);
+    const lines = tickets.items.slice(0, 10).map((item) => {
+      const name = item.labels[language] || item.label;
+      const guests = item.guests?.slice(0, 10).join(", ");
+      const assignment = guests ? ` · ${labels.guest} ${guests}${item.guests!.length > 10 ? "…" : ""}` : "";
+      return `${item.quantity} × ${escapeTelegramHtml(name)}${assignment} · ${formatBookingAmount(item.subtotalInCents, tickets.currency)}`;
+    });
+    if (tickets.items.length > 10) lines.push("…");
+    return `👥 <b>${labels.travelers}:</b> ${tickets.people} · <b>${labels.seats}:</b> ${tickets.seats}\n${lines.join("\n")}`;
+  };
+
   if (payload.locale === "ru") {
     const tripTitle = escapeTelegramHtml(
       payload.tripTitleRu || payload.tripTitleEn,
@@ -312,9 +329,9 @@ export function buildBookingTelegramMessage(
 🚪 <b>Номер комнаты:</b> ${room}
 🎫 <b>Тур:</b> ${tripTitle}
 📅 <b>Дата:</b> ${escapeTelegramHtml(payload.bookingDate)}
-👨 <b>Взрослые:</b> ${payload.adultsCount}
+${tickets ? ticketDetails("ru") : `👨 <b>Взрослые:</b> ${payload.adultsCount}
 👧 <b>Дети:</b> ${payload.childrenCount}
-👶 <b>Младенцы:</b> ${payload.infantsCount}
+👶 <b>Младенцы:</b> ${payload.infantsCount}`}
 💰 <b>Сумма:</b> ${formattedTotal}${formatPickupTelegramLine(payload.pickupSnapshot, "ru")}
 💳 <b>Оплата:</b> Наличные
 🔗 <a href="${bookingLink}">Открыть в админке</a>
@@ -344,9 +361,9 @@ export function buildBookingTelegramMessage(
 🚪 <b>Room / Special Requests:</b> ${room}
 🎫 <b>Trip:</b> ${tripTitle}
 📅 <b>Date:</b> ${escapeTelegramHtml(payload.bookingDate)}
-👨 <b>Adults:</b> ${payload.adultsCount}
+${tickets ? ticketDetails("en") : `👨 <b>Adults:</b> ${payload.adultsCount}
 👧 <b>Children:</b> ${payload.childrenCount}
-👶 <b>Infants:</b> ${payload.infantsCount}
+👶 <b>Infants:</b> ${payload.infantsCount}`}
 💰 <b>Total:</b> ${formattedTotal}${formatPickupTelegramLine(payload.pickupSnapshot, "en")}
 💳 <b>Payment:</b> Cash
 🔗 <a href="${bookingLink}">Open in dashboard</a>

@@ -1,3 +1,4 @@
+import { marketForLocale, maxBookingCents, quoteDynamic, type DynamicPricingState, type PricingLocale } from "@/lib/dynamic-pricing";
 import { pickupFee, pickupCurrency, type PickupOption } from "@/lib/pickup-pricing";
 import { groupPackageForLocale, type CardPricing } from "@/lib/group-card-price";
 import { partyPrice, privateToursEnabled } from "@/lib/private-tours";
@@ -7,12 +8,53 @@ import { TRPCError } from "@trpc/server";
 import type { z } from "zod";
 
 export function resolveBookingPricing(
-  trip: CardPricing & { childTripPriceInCents: number },
+  trip: CardPricing & Partial<Pick<DynamicPricingState, "dynamicPricing" | "pricingRevision">> &
+    { childTripPriceInCents: number; isAvailable?: boolean },
   input: z.infer<typeof tripBookingFormSchema>,
   locale: string,
   options: PickupOption[] = [],
 ) {
   const pricingLocale = input.bookingLocale ?? input.pricingLocale ?? locale;
+  if (trip.pricingSystem === "dynamic_v2") {
+    const market = marketForLocale(pricingLocale);
+    const config = trip.dynamicPricing;
+    if (!market || !config || config.quoteOnly || trip.isAvailable === false) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Online pricing is unavailable for this trip or market." });
+    }
+    if (!trip.pricingRevision || trip.pricingRevision !== input.pricingRevision) {
+      throw new TRPCError({ code: "CONFLICT", message: "Ticket prices have changed. Refresh the page and check the new total." });
+    }
+    const snapshot = !input.ticketSelection && input.dynamicSelection &&
+      quoteDynamic(config[market], input.dynamicSelection, pricingLocale as PricingLocale);
+    if (!snapshot) throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid ticket selection." });
+    if (input.expectedTicketTotal?.currency !== snapshot.currency ||
+        input.expectedTicketTotal.cents !== snapshot.totalPriceInCents) {
+      throw new TRPCError({ code: "CONFLICT", message: "Ticket prices have changed. Refresh the page and check the new total." });
+    }
+    const option = options.find(({ destinationId }) => destinationId === input.pickupDestinationId);
+    if (!option && (options.length || input.pickupDestinationId !== undefined)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Select an available pickup area for this currency." });
+    }
+    const pickupSnapshot = option ? {
+      destinationId: option.destinationId, label: option.label,
+      feeInCents: pickupFee(option, snapshot.currency), currency: snapshot.currency,
+    } : null;
+    const totalPriceInCents = snapshot.totalPriceInCents + (pickupSnapshot?.feeInCents ?? 0);
+    if (totalPriceInCents > maxBookingCents) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This booking total exceeds the permitted amount." });
+    }
+    if (pickupSnapshot && (input.expectedPickupTotal?.currency !== snapshot.currency ||
+        input.expectedPickupTotal.cents !== totalPriceInCents)) {
+      throw new TRPCError({ code: "CONFLICT", message: "The pickup or booking price has changed. Refresh and check the total." });
+    }
+    return { totalPriceInCents, pickupSnapshot, bookingCurrency: snapshot.currency,
+      adultUnitPrice: 0, childUnitPrice: 0, ticketPriceSnapshot: snapshot, ticketPeople: snapshot.people,
+      dynamicSnapshot: snapshot };
+  }
+  if (input.dynamicSelection || input.pricingRevision) {
+    throw new TRPCError({ code: "CONFLICT", message: "The pricing system has changed. Refresh the page and check the new total." });
+  }
+
   const plan = ticketPlanForLocale(trip.ticketPricing, pricingLocale);
   const group = groupPackageForLocale(trip, pricingLocale);
   const ticketPriceSnapshot = plan && input.ticketSelection
@@ -81,5 +123,5 @@ export function resolveBookingPricing(
     ],
   };
   return { totalPriceInCents: totalPriceInCents + (pickupSnapshot?.feeInCents ?? 0), pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice,
-    ticketPriceSnapshot: ticketPriceSnapshot ?? packageSnapshot, ticketPeople: ticketPriceSnapshot?.people };
+    ticketPriceSnapshot: ticketPriceSnapshot ?? packageSnapshot, ticketPeople: ticketPriceSnapshot?.people, dynamicSnapshot: undefined };
 }

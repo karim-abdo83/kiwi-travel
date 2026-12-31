@@ -14,10 +14,11 @@ import {
   confirmNotification,
   reviewNotification,
   tripBooking,
+  trip as tripTable,
 } from "@/server/db/schema";
 import { tripBookingFormSchema } from "@/validators/trip-booking-schema";
 import { TRPCError } from "@trpc/server";
-import { count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { getLocale, getTranslations } from "next-intl/server";
 import { z } from "zod";
 import nodemailer from "nodemailer";
@@ -38,6 +39,9 @@ const emailTransporter = nodemailer.createTransport({
   host: env.EMAIL_SENDING_HOST,
   port: Number(env.EMAIL_SENDING_PORT),
   secure: true,
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 15_000,
   auth: {
     user: env.EMAIL_SENDING_ADDRESS,
     pass: env.EMAIL_SENDING_PASSWORD,
@@ -60,6 +64,25 @@ function areBookingNotificationsDisabled() {
     process.env.KIWI_PREVIEW === "true" ||
     process.env.VERCEL_ENV === "preview"
   );
+}
+
+const voucherColumns = {
+  totalPriceInCents: true, ticketPriceSnapshot: true, bookingDate: true, userPhone: true,
+} as const;
+
+function dynamicVoucher(booking?: Pick<typeof tripBooking.$inferSelect,
+  "totalPriceInCents" | "ticketPriceSnapshot" | "bookingDate" | "userPhone" | "userName" | "userEmail" | "pickupSnapshot"> &
+  { titleEn: string; titleRu: string; titleDe: string | null }) {
+  const tickets = booking?.ticketPriceSnapshot;
+  if (!booking || !tickets || !("version" in tickets)) return undefined;
+  const tripTitle = (tickets.locale === "ru" ? booking.titleRu : tickets.locale === "de" ? booking.titleDe : booking.titleEn) || booking.titleEn;
+  return {
+    fullName: booking.userName ?? "", email: booking.userEmail ?? "", phoneNumber: booking.userPhone,
+    bookingDate: booking.bookingDate, tripTitle, numberOfPeople: tickets.people,
+    adultsCount: tickets.people, childrenCount: 0, infantsCount: 0,
+    tickets, currency: tickets.currency, pickupLabels: pickupLabels(tickets.locale),
+    totalAmount: (booking.totalPriceInCents ?? tickets.totalPriceInCents + (booking.pickupSnapshot?.feeInCents ?? 0)) / 100,
+  };
 }
 
 export const tripBookingRouter = createTRPCRouter({
@@ -196,6 +219,11 @@ export const tripBookingRouter = createTRPCRouter({
           isVip: true,
           manualQuote: true,
           ticketPricing: true,
+          pricingSystem: true,
+          dynamicPricing: true,
+          pricingRevision: true,
+          updatedAt: true,
+          isAvailable: true,
         },
         with: {
           destination: true,
@@ -215,13 +243,21 @@ export const tripBookingRouter = createTRPCRouter({
         input.bookingLocale ?? input.pricingLocale ?? translationLocale;
       const options = privateToursEnabled && (trip.serviceFormat === "private" || trip.isVip)
         ? pickupOptions(trip.destination, trip.pickupAreas, pricingLocale) : [];
-      const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
+      const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople, dynamicSnapshot } =
         resolveBookingPricing(trip, input, pricingLocale, options);
 
       const user = (await currentUser())!;
 
-      const [createdBooking] = await ctx.db
-        .insert(tripBooking)
+      const createdBooking = await ctx.db.transaction(async (tx) => {
+        const [current] = await tx.select({
+          pricingSystem: tripTable.pricingSystem, updatedAt: tripTable.updatedAt, pricingRevision: tripTable.pricingRevision,
+        }).from(tripTable).where(eq(tripTable.id, trip.id)).for("share");
+        if (!current || current.pricingSystem !== trip.pricingSystem ||
+            (trip.pricingSystem === "dynamic_v2" && (current.pricingRevision !== trip.pricingRevision ||
+              current.updatedAt?.getTime() !== trip.updatedAt?.getTime()))) {
+          throw new TRPCError({ code: "CONFLICT", message: "Trip pricing changed. Refresh and check the new total." });
+        }
+        const [booking] = await tx.insert(tripBooking)
         .values({
           userId: ctx.userId,
           userName:
@@ -245,6 +281,8 @@ export const tripBookingRouter = createTRPCRouter({
           ...attributionColumns(input.attribution),
         })
         .returning({ id: tripBooking.id });
+        return booking!;
+      });
 
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/dashboard/bookings`;
 
@@ -271,6 +309,7 @@ export const tripBookingRouter = createTRPCRouter({
               totalPriceInCents,
               currency: bookingCurrency,
               pickupSnapshot,
+              tickets: dynamicSnapshot,
               appUrl: env.NEXT_PUBLIC_APP_URL,
             })
           : "",
@@ -284,7 +323,7 @@ export const tripBookingRouter = createTRPCRouter({
       });
       // Calculate totals for email
       const totalPeople =
-        input.adultsCount + input.childrenCount + input.infantsCount;
+        ticketPeople ?? input.adultsCount + input.childrenCount + input.infantsCount;
       const emailTotal = totalPriceInCents / 100;
       const emailTripTitle =
         translationLocale === "ru"
@@ -314,6 +353,7 @@ export const tripBookingRouter = createTRPCRouter({
             totalAmount: emailTotal,
             currency: bookingCurrency,
             pickup: pickupSnapshot,
+            tickets: dynamicSnapshot,
             pickupLabels: pickupLabels(translationLocale),
             tripTitle: emailTripTitle,
             hotelNameAddress: input.hotelNameAddress,
@@ -375,6 +415,11 @@ export const tripBookingRouter = createTRPCRouter({
           isVip: true,
           manualQuote: true,
           ticketPricing: true,
+          pricingSystem: true,
+          dynamicPricing: true,
+          pricingRevision: true,
+          updatedAt: true,
+          isAvailable: true,
         },
         with: {
           destination: true,
@@ -394,7 +439,7 @@ export const tripBookingRouter = createTRPCRouter({
         input.bookingLocale ?? input.pricingLocale ?? translationLocale;
       const options = privateToursEnabled && (trip.serviceFormat === "private" || trip.isVip)
         ? pickupOptions(trip.destination, trip.pickupAreas, pricingLocale) : [];
-      const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople } =
+      const { totalPriceInCents, pickupSnapshot, bookingCurrency, adultUnitPrice, childUnitPrice, ticketPriceSnapshot, ticketPeople, dynamicSnapshot } =
         resolveBookingPricing(trip, input, pricingLocale, options);
 
       const existingBooking = await ctx.db.query.tripBooking.findFirst({
@@ -417,8 +462,16 @@ export const tripBookingRouter = createTRPCRouter({
         });
       }
 
-      const [createdBooking] = await ctx.db
-        .insert(tripBooking)
+      const createdBooking = await ctx.db.transaction(async (tx) => {
+        const [current] = await tx.select({
+          pricingSystem: tripTable.pricingSystem, updatedAt: tripTable.updatedAt, pricingRevision: tripTable.pricingRevision,
+        }).from(tripTable).where(eq(tripTable.id, trip.id)).for("share");
+        if (!current || current.pricingSystem !== trip.pricingSystem ||
+            (trip.pricingSystem === "dynamic_v2" && (current.pricingRevision !== trip.pricingRevision ||
+              current.updatedAt?.getTime() !== trip.updatedAt?.getTime()))) {
+          throw new TRPCError({ code: "CONFLICT", message: "Trip pricing changed. Refresh and check the new total." });
+        }
+        const [booking] = await tx.insert(tripBooking)
         .values({
           userId: input.email,
           userName: input.name || null,
@@ -438,6 +491,8 @@ export const tripBookingRouter = createTRPCRouter({
           ...attributionColumns(input.attribution),
         })
         .returning({ id: tripBooking.id });
+        return booking!;
+      });
 
       const bookingLink = `${env.NEXT_PUBLIC_APP_URL}/dashboard/bookings`;
 
@@ -464,6 +519,7 @@ export const tripBookingRouter = createTRPCRouter({
               totalPriceInCents,
               currency: bookingCurrency,
               pickupSnapshot,
+              tickets: dynamicSnapshot,
               appUrl: env.NEXT_PUBLIC_APP_URL,
             })
           : "",
@@ -478,7 +534,7 @@ export const tripBookingRouter = createTRPCRouter({
 
       // Calculate totals for email
       const totalPeople =
-        input.adultsCount + input.childrenCount + input.infantsCount;
+        ticketPeople ?? input.adultsCount + input.childrenCount + input.infantsCount;
       const emailTotal = totalPriceInCents / 100;
       const emailTripTitle =
         translationLocale === "ru"
@@ -504,6 +560,7 @@ export const tripBookingRouter = createTRPCRouter({
             totalAmount: emailTotal,
             currency: bookingCurrency,
             pickup: pickupSnapshot,
+            tickets: dynamicSnapshot,
             pickupLabels: pickupLabels(translationLocale),
             tripTitle: emailTripTitle,
             hotelNameAddress: input.hotelNameAddress,
@@ -598,12 +655,14 @@ export const tripBookingRouter = createTRPCRouter({
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
       const notificationBooking = await ctx.db.transaction(async (tx) => {
-        await ctx.db
+        const [changed] = await tx
           .update(tripBooking)
           .set({
             status: "accepted",
           })
-          .where(eq(tripBooking.id, input));
+          .where(and(eq(tripBooking.id, input), ne(tripBooking.status, "accepted")))
+          .returning({ id: tripBooking.id });
+        if (!changed) return;
 
         const booking = await tx.query.tripBooking.findFirst({
           where: ({ id }, { eq }) => eq(id, input),
@@ -614,6 +673,7 @@ export const tripBookingRouter = createTRPCRouter({
             userEmail: true,
             userName: true,
             pickupSnapshot: true,
+            ...voucherColumns,
           },
         });
 
@@ -624,6 +684,7 @@ export const tripBookingRouter = createTRPCRouter({
           columns: {
             titleEn: true,
             titleRu: true,
+            titleDe: true,
           },
         });
 
@@ -637,10 +698,15 @@ export const tripBookingRouter = createTRPCRouter({
           isCancelled: false,
         });
 
-        return booking;
+        return { ...booking, ...trip };
       });
 
-      const t = await getTranslations("General.bookingEmail.accepted");
+      if (!notificationBooking) return { message: "No booking status change was needed." };
+      const voucher = dynamicVoucher(notificationBooking);
+      const t = await getTranslations({
+        locale: voucher?.tickets.locale ?? await getLocale(),
+        namespace: "General.bookingEmail.accepted",
+      });
 
       const email = await render(
         <BookingEmail
@@ -663,11 +729,12 @@ export const tripBookingRouter = createTRPCRouter({
             adultsCount: 0,
             childrenCount: 0,
             infantsCount: 0,
+            ...voucher,
           }}
         />,
       );
 
-      sendEmail({
+      await sendEmail({
         email,
         to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
@@ -690,6 +757,7 @@ export const tripBookingRouter = createTRPCRouter({
             userEmail: true,
             userName: true,
             pickupSnapshot: true,
+            ...voucherColumns,
           },
         });
 
@@ -700,6 +768,7 @@ export const tripBookingRouter = createTRPCRouter({
           columns: {
             titleEn: true,
             titleRu: true,
+            titleDe: true,
             isConfirmationRequired: true,
           },
         });
@@ -712,12 +781,14 @@ export const tripBookingRouter = createTRPCRouter({
             message: "you can only cancel bookings for confirm required trips",
           });
 
-        await ctx.db
+        const [changed] = await tx
           .update(tripBooking)
           .set({
             status: "cancelled",
           })
-          .where(eq(tripBooking.id, input));
+          .where(and(eq(tripBooking.id, input), ne(tripBooking.status, "cancelled")))
+          .returning({ id: tripBooking.id });
+        if (!changed) return;
 
         await tx.insert(confirmNotification).values({
           userId: booking.userId,
@@ -727,10 +798,15 @@ export const tripBookingRouter = createTRPCRouter({
           isCancelled: true,
         });
 
-        return booking;
+        return { ...booking, ...trip };
       });
 
-      const t = await getTranslations("General.bookingEmail.rejected");
+      if (!notificationBooking) return { message: "No booking status change was needed." };
+      const voucher = dynamicVoucher(notificationBooking);
+      const t = await getTranslations({
+        locale: voucher?.tickets.locale ?? await getLocale(),
+        namespace: "General.bookingEmail.rejected",
+      });
 
       const email = await render(
         <BookingEmail
@@ -751,11 +827,12 @@ export const tripBookingRouter = createTRPCRouter({
             adultsCount: 0,
             childrenCount: 0,
             infantsCount: 0,
+            ...voucher,
           }}
         />,
       );
 
-      sendEmail({
+      await sendEmail({
         email,
         to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
@@ -769,12 +846,14 @@ export const tripBookingRouter = createTRPCRouter({
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
       const notificationBooking = await ctx.db.transaction(async (tx) => {
-        await ctx.db
+        const [changed] = await tx
           .update(tripBooking)
           .set({
             status: "done",
           })
-          .where(eq(tripBooking.id, input));
+          .where(and(eq(tripBooking.id, input), ne(tripBooking.status, "done")))
+          .returning({ id: tripBooking.id });
+        if (!changed) return;
 
         const booking = await tx.query.tripBooking.findFirst({
           where: ({ id }, { eq }) => eq(id, input),
@@ -785,7 +864,7 @@ export const tripBookingRouter = createTRPCRouter({
             userEmail: true,
             userName: true,
             pickupSnapshot: true,
-            ticketPriceSnapshot: true,
+            ...voucherColumns,
             lastLandingPage: true,
             currentLandingPage: true,
             firstLandingPage: true,
@@ -800,6 +879,7 @@ export const tripBookingRouter = createTRPCRouter({
           columns: {
             titleEn: true,
             titleRu: true,
+            titleDe: true,
           },
         });
 
@@ -812,10 +892,15 @@ export const tripBookingRouter = createTRPCRouter({
           tripTitleRu: trip.titleRu,
         });
 
-        return booking;
+        return { ...booking, ...trip };
       });
 
-      const t = await getTranslations("General.bookingEmail.completed");
+      if (!notificationBooking) return { message: "No booking status change was needed." };
+      const voucher = dynamicVoucher(notificationBooking);
+      const t = await getTranslations({
+        locale: voucher?.tickets.locale ?? await getLocale(),
+        namespace: "General.bookingEmail.completed",
+      });
 
       const email = await render(
         <BookingEmail
@@ -836,11 +921,12 @@ export const tripBookingRouter = createTRPCRouter({
             adultsCount: 0,
             childrenCount: 0,
             infantsCount: 0,
+            ...voucher,
           }}
         />,
       );
 
-      sendEmail({
+      await sendEmail({
         email,
         to: notificationBooking?.userEmail ?? "",
         subject: t("title"),
@@ -915,7 +1001,7 @@ async function sendEmail({
   subject: string;
   copyToAdmin?: boolean;
 }): Promise<void> {
-  if (process.env.KIWI_DISABLE_BOOKING_NOTIFICATIONS === "true" || process.env.KIWI_PREVIEW === "true" || process.env.VERCEL_ENV === "preview") return;
+  if (areBookingNotificationsDisabled()) return;
   const publicDir = path.join(process.cwd(), "public");
   const emailLogoPath = path.join(publicDir, "email-logo.png");
   const attachments = [
@@ -940,7 +1026,7 @@ async function sendEmail({
     console.error("❌ Error sending email to user", err);
   }
 
-  if (copyToAdmin && env.EMAIL_ADMIN_ADDRESS) {
+  if (copyToAdmin && env.EMAIL_ADMIN_ADDRESS && env.EMAIL_ADMIN_ADDRESS.toLowerCase() !== to.toLowerCase()) {
     try {
       await emailTransporter.sendMail({
         from: env.EMAIL_SENDING_ADDRESS,

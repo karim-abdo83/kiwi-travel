@@ -1,7 +1,7 @@
 import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
-import { groupCardPrice } from "@/lib/group-card-price";
+import { resolveCardPrice } from "@/lib/group-card-price";
 import { Link } from "@/i18n/routing";
 import { privateTourLabels, quoteLabel } from "@/lib/private-tours";
 import { api } from "@/trpc/server";
@@ -15,7 +15,7 @@ export function PrivateTourCards({ tours, locale }: { tours: PrivateTour[]; loca
   return (
     <div className="public-tour-grid grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {tours.map((tour) => {
-        const price = groupCardPrice(tour, locale);
+        const price = resolveCardPrice(tour, locale);
         return (
           <Link
             className="public-tour-card min-w-0 overflow-hidden rounded-xl border bg-card shadow"
@@ -34,7 +34,7 @@ export function PrivateTourCards({ tours, locale }: { tours: PrivateTour[]; loca
             <PublicTourCardFooter
               trip={tour}
               locale={locale}
-              action={<span>{tour.manualQuote || price?.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</span>}
+              action={<span>{tour.pricingSystem === "legacy" && tour.manualQuote || price.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</span>}
             />
           </Link>
         );

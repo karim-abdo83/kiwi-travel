@@ -1,7 +1,11 @@
+import { marketForLocale, type DynamicAdvertised } from "./dynamic-pricing";
 import { privateToursEnabled } from "./private-tours";
 import { ticketPlanForLocale, type GroupPackage, type TicketPlan, type TicketPricing } from "./ticket-pricing";
 
 export type CardPricing = {
+  isAvailable?: boolean;
+  pricingSystem?: "legacy" | "dynamic_v2";
+  dynamicAdvertised?: DynamicAdvertised;
   serviceFormat: "group" | "private" | null;
   isVip: boolean;
   manualQuote: boolean;
@@ -23,6 +27,7 @@ export function configuredPrivateBasePrice(trip: CardPricing, locale: string) {
 }
 
 export function groupPackageForLocale(trip: CardPricing, locale: string): GroupPackage | undefined {
+  if (trip.pricingSystem === "dynamic_v2") return undefined;
   const settings = trip.ticketPricing?.package;
   if (!settings || !isPrivateTourPricing(trip)) return undefined;
   const base = configuredPrivateBasePrice(trip, locale);
@@ -50,7 +55,7 @@ export function minimumTicketPlanPriceInCents(plan: TicketPlan): number | null {
 }
 
 export function groupCardPrice(trip: CardPricing, locale: string) {
-  if (!isPrivateTourPricing(trip)) return null;
+  if (trip.pricingSystem === "dynamic_v2" || !isPrivateTourPricing(trip)) return null;
   if (trip.manualQuote) return { kind: "quote" } as const;
 
   const plan = ticketPlanForLocale(trip.ticketPricing, locale);
@@ -130,6 +135,15 @@ export const formatPrice = (price: number) =>
 
 /** The price the tour card shows, for every pricing type. `quote`: the card shows "request a quote" instead. */
 export function resolveCardPrice(trip: CardPricing, locale: string) {
+  if (trip.pricingSystem === "dynamic_v2") {
+    if (trip.isAvailable === false) return { kind: "quote" } as const;
+    const market = marketForLocale(locale);
+    const advertised = market && trip.dynamicAdvertised?.[market];
+    return advertised ? {
+      kind: "price", currency: advertised.currency, cents: advertised.cents,
+      perGroup: advertised.method === "group", advertised,
+    } as const : { kind: "quote" } as const;
+  }
   const group = groupCardPrice(trip, locale);
   if (group?.kind === "quote") return group;
   if (group) return { ...group, perGroup: true } as const;

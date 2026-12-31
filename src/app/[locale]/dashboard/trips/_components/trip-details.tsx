@@ -1,5 +1,7 @@
 "use client";
 
+import { BookingTicketSummary } from "@/components/dashboard/booking-ticket-summary";
+import { AdvertisedTicketPrice } from "@/components/trip-card-price";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -182,9 +184,15 @@ export function TripDetails({ trip }: { trip: Trip }) {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-sm">
-                  ${Math.floor(data.adultTripPriceInCents / 100)}
-                </Badge>
+                {data.pricingSystem === "dynamic_v2" && data.dynamicAdvertised ? (
+                  <div className="space-y-2">
+                    <AdvertisedTicketPrice price={data.dynamicAdvertised.ru} locale="ru" />
+                    <AdvertisedTicketPrice price={data.dynamicAdvertised.enDe} locale="en" />
+                  </div>
+                ) : <Badge variant="outline" className="text-sm">
+                  {data.pricingSystem === "legacy" ? "$" + data.adultTripPriceInCents / 100 :
+                    data.pricingRevision ? "Price on Request" : "Pricing Draft"}
+                </Badge>}
                 {data.isFeatured && <Badge className="text-xs">Featured</Badge>}
               </div>
             </div>
@@ -261,9 +269,7 @@ export function TripDetails({ trip }: { trip: Trip }) {
                             )}
                           </TableCell>
                           <TableCell>
-                            {request.adultsCount}
-                            {request.childrenCount !== 0 && ` + ${request.childrenCount} children`}
-                            {request.infantsCount !== 0 && ` + ${request.infantsCount} infants`}
+                            <BookingTicketSummary booking={request} />
                           </TableCell>
                           <TableCell>
                             {request.createdAt.toLocaleDateString("en-Us", {

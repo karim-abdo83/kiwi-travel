@@ -1,3 +1,5 @@
+import type { DynamicAdvertisedPrice } from "@/lib/dynamic-pricing";
+import { advertisedDetails, pricingLabels } from "@/lib/dynamic-pricing-labels";
 import {
   groupCardPriceLabel,
   resolveCardPrice,
@@ -18,6 +20,8 @@ export function TripCardPrice({
     return <span className="text-lg font-bold text-black dark:text-white">{quoteLabel(locale)}</span>;
   }
 
+  if ("advertised" in price && price.advertised) return <AdvertisedTicketPrice price={price.advertised} locale={locale} />;
+
   const { currency, cents, perGroup } = price;
   const original = trip.originalAdultTripPriceInCents;
   const reference = cents > 0 && original !== null && Number.isSafeInteger(original) && original > cents
@@ -35,5 +39,21 @@ export function TripCardPrice({
       />
       {!perGroup && perPersonLabel && <div className="text-xs text-muted-foreground">{perPersonLabel}</div>}
     </>
+  );
+}
+
+
+export function AdvertisedTicketPrice({ price, locale }: { price: DynamicAdvertisedPrice; locale: string }) {
+  const money = new Intl.NumberFormat(locale, { style: "currency", currency: price.currency,
+    minimumFractionDigits: price.cents % 100 || (price.originalCents ?? 0) % 100 ? 2 : 0 });
+  return (
+    <div className="min-w-0">
+      <TripPrice salePrice={price.cents / 100}
+        saleLabel={`${pricingLabels(locale).from} ${money.format(price.cents / 100)}`}
+        originalPrice={price.originalCents === null ? null : price.originalCents / 100}
+        originalLabel={price.originalCents === null ? undefined : money.format(price.originalCents / 100)}
+        currency={price.currency === "EUR" ? "€" : "$"} />
+      <div className="text-xs text-muted-foreground">{advertisedDetails(price, locale)}</div>
+    </div>
   );
 }

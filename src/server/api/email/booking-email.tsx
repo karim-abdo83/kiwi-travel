@@ -1,3 +1,6 @@
+import React from "react";
+import type { quoteDynamic } from "@/lib/dynamic-pricing";
+import { pricingLabels } from "@/lib/dynamic-pricing-labels";
 import type { PickupSnapshot } from "@/lib/pickup-pricing";
 import {
   Html,
@@ -29,6 +32,7 @@ interface BookingEmailProps {
     infantsCount: number;
     totalAmount: number;
     currency?: "USD" | "EUR";
+    tickets?: NonNullable<ReturnType<typeof quoteDynamic>>;
     pickup?: PickupSnapshot | null;
     pickupLabels?: { area: string; fee: string };
     tripTitle: string;
@@ -48,6 +52,13 @@ export const BookingEmail = ({
 }: BookingEmailProps) => {
   const title = t('title');
   const buttonText = t("buttonText");
+  const tickets = bookingData.tickets;
+  const money = new Intl.NumberFormat(tickets?.locale ?? "en", {
+    style: "currency",
+    currency: bookingData.currency ?? "USD",
+    minimumFractionDigits: 2,
+  });
+  const pricing = pricingLabels(tickets?.locale ?? "en");
 
   return (
     <Html>
@@ -107,6 +118,16 @@ export const BookingEmail = ({
   <td style={tdLeft}>Room Number / Special Requests</td>
   <td style={tdRight}>{bookingData.roomNumberOrSpecialRequests || "-"}</td>
 </tr>
+                {tickets ? <>
+                  <tr><td style={tdLeft}>{pricing.travelers}</td><td style={tdRight}>{tickets.people}</td></tr>
+                  <tr><td style={tdLeft}>{pricing.seats}</td><td style={tdRight}>{tickets.seats}</td></tr>
+                  {tickets.items.map((item) => (
+                    <tr key={item.id}>
+                      <td style={tdLeft}>{item.quantity} × {item.label}{item.guests && ` · ${pricing.guest} ${item.guests.join(", ")}`}</td>
+                      <td style={tdRight}>{(item.subtotalInCents / 100).toFixed(2)} {tickets.currency}</td>
+                    </tr>
+                  ))}
+                </> : <>
                 <tr>
                   <td style={tdLeft}>Children Count</td>
                   <td style={tdRight}>{bookingData.childrenCount}</td>
@@ -115,9 +136,10 @@ export const BookingEmail = ({
                   <td style={tdLeft}>Number of Adults</td>
                   <td style={tdRight}>{bookingData.adultsCount}</td>
                 </tr>
+                </>}
                 <tr>
                   <td style={tdLeft}>Trip Price</td>
-                  <td style={tdRight}>{bookingData.currency === "EUR" ? "€" : "$"}{bookingData.totalAmount}</td>
+                  <td style={tdRight}>{money.format(bookingData.totalAmount)}</td>
                 </tr>
                 <tr>
                   <td style={tdLeft}>Payment Method</td>

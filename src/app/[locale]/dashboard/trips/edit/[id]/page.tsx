@@ -24,6 +24,7 @@ export default async function EditTripPage({
         backButtonLink="/dashboard/trips"
       />
       <TripForm
+        key={trip.id}
         id={Number(id)}
         initialData={{
           ...trip,

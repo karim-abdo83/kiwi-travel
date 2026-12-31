@@ -1,3 +1,4 @@
+import { dynamicSelectionSchema } from "@/lib/dynamic-pricing";
 import { z } from "zod";
 import { ticketSelectionSchema } from "@/lib/ticket-pricing";
 
@@ -27,6 +28,8 @@ const tripBookingFields = {
   roomNumberOrSpecialRequests: z.string().optional(),
   attribution: z.string().max(10000).optional(),
   ticketSelection: ticketSelectionSchema.optional(),
+  dynamicSelection: dynamicSelectionSchema.optional(),
+  pricingRevision: z.string().uuid().optional(),
   bookingLocale: z.enum(["en", "ru", "de", "tr"]).optional(),
   pricingLocale: z.enum(["en", "ru", "de", "tr"]).optional(),
   pickupDestinationId: z.number().int().positive().optional(),

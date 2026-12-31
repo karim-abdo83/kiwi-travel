@@ -1,3 +1,4 @@
+import { marketForLocale, type CustomerDynamicPricing, type PricingLocale } from "@/lib/dynamic-pricing";
 import type { AppLocale } from "@/lib/seo/alternates";
 import { groupCardPrice, groupPackageForLocale } from "@/lib/group-card-price";
 import { germanTripPage } from "@/lib/seo/german-content";
@@ -34,7 +35,6 @@ import { availableLocales, localizedSeo } from "@/lib/seo/alternates";
 import { getLocale, getTranslations } from "next-intl/server";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import type { TouristTrip, WithContext } from "schema-dts";
 import BookingForm from "./_components/booking-form";
 import { Button } from "@/components/ui/button";
 import { ReviewWriteForm } from "../../_components/reviewWrite-form";
@@ -204,6 +204,13 @@ export default async function TripDetailsPage({
       ? null
       : trip.originalAdultTripPriceInCents / 100;
   const childPrice = trip.childTripPriceInCents / 100;
+  const market = marketForLocale(locale);
+  const dynamic = trip.pricingSystem === "dynamic_v2";
+  const advertised = dynamic && trip.isAvailable && market ? trip.dynamicAdvertised?.[market] : undefined;
+  const dynamicPricing: CustomerDynamicPricing | undefined =
+    dynamic && trip.isAvailable && market && trip.dynamicPricing && !trip.dynamicPricing.quoteOnly && trip.pricingRevision
+      ? { plan: trip.dynamicPricing[market], locale: locale as PricingLocale, revision: trip.pricingRevision }
+      : undefined;
   const groupStartingPrice = groupCardPrice(trip, locale);
   const groupPackage = groupPackageForLocale(trip, locale);
   const availablePickupAreas = await api.trip.pickupOptions({ tripId: trip.id, locale: locale as AppLocale });
@@ -245,24 +252,6 @@ export default async function TripDetailsPage({
   const reviewsValue = isNaN(_avarage) ? 0 : _avarage;
   const reviewsCount = trip.reviews.length;
 
-  const jsonLd: WithContext<TouristTrip> = {
-    "@context": "https://schema.org",
-    "@type": "TouristTrip",
-    name: localeAttribute(trip, "title"),
-    description: localeAttribute(trip, "description"),
-    image: mainImage(trip.assetsUrls),
-    touristType: "IndividualOrGroup",
-    offers: {
-      "@type": "Offer",
-      price: (localizedAdultPriceInCents / 100).toFixed(2),
-      priceCurrency: locale === "en" || locale === "de" ? "EUR" : "USD",
-      availability: "InStock",
-      url: `${env.NEXT_PUBLIC_APP_URL}/${locale}/trips/${trip.id}`.replaceAll(
-        "//",
-        "/",
-      ),
-    },
-  };
   const baseUrl = (env.NEXT_PUBLIC_APP_URL || "https://karimtor.com").replace(
     /\/$/,
     "",
@@ -275,7 +264,8 @@ export default async function TripDetailsPage({
         description: localeAttribute(trip, "description"),
         image: mainImage(trip.assetsUrls),
         slug: trip.slug,
-        price: localizedAdultPriceInCents,
+        price: dynamic ? advertised?.cents ?? null : localizedAdultPriceInCents,
+        priceCurrency: dynamic ? advertised?.currency : undefined,
         reviews: trip.reviews,
       },
       locale,
@@ -566,6 +556,9 @@ export default async function TripDetailsPage({
                 partyPrices={trip.partyPricesInCents}
                 ticketPricing={trip.ticketPricing}
                 manualQuote={trip.manualQuote}
+                dynamic={dynamic}
+                advertised={advertised}
+                dynamicPricing={dynamicPricing}
                 confirmation={trip.isConfirmationRequired}
                 originalPrice={originalPrice}
                 childPrice={!!trip.childAge.trim() ? childPrice : null}
@@ -654,6 +647,9 @@ export default async function TripDetailsPage({
               partyPrices={trip.partyPricesInCents}
               ticketPricing={trip.ticketPricing}
               manualQuote={trip.manualQuote}
+              dynamic={dynamic}
+              advertised={advertised}
+              dynamicPricing={dynamicPricing}
               confirmation={trip.isConfirmationRequired}
               originalPrice={originalPrice}
               childPrice={!!trip.childAge.trim() ? childPrice : null}

@@ -84,7 +84,7 @@ export function DashboardSidebar() {
       <aside
         id="dashboard-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-20 flex w-64 flex-col border-r bg-background transition-transform lg:translate-x-0 lg:border-r",
+          "fixed bottom-0 top-14 left-0 z-20 lg:top-0 flex w-64 flex-col border-r bg-background transition-transform lg:translate-x-0 lg:border-r",
           isOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >

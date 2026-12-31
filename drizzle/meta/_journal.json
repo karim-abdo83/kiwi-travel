@@ -414,6 +414,20 @@
       "when": 1797782400000,
       "tag": "0058_recommended_tours",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798646400000,
+      "tag": "0059_dynamic_pricing_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798646401000,
+      "tag": "0060_legacy_pricing_provenance",
+      "breakpoints": true
     }
   ]
 }

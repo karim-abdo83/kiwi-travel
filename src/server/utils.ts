@@ -54,7 +54,7 @@ export async function generateGoogleFeed(locale: "ru" | "en"): Promise<string> {
         <g:description><![CDATA[${trip.description}]]></g:description>
         <g:link>${url}</g:link>
         <g:image_link>${image}</g:image_link>
-        <g:price>${price} USD</g:price>
+        <g:price>${price} ${trip.currency}</g:price>
         <g:availability>in_stock</g:availability>
         <g:condition>new</g:condition>
         <g:brand>Karim Tour</g:brand>

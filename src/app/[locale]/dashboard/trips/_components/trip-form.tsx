@@ -1,5 +1,7 @@
 "use client";
 
+import type { DynamicPricingState } from "@/lib/dynamic-pricing";
+import { DynamicPricingEditor, emptyDynamicPricing, validateEditorPricing } from "./dynamic-pricing-editor";
 import { MultiSelect } from "@/components/multi-select";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,21 +40,20 @@ import {
   maxPartyPriceTiers,
 } from "@/validators/trip-schema";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useLocale } from "next-intl";
 import { RichTextEditor } from "./rich-text-editor";
 import UploadFilesField, { AssetFile } from "./upload-files-field";
+import { usePricingEdits } from "./use-pricing-edits";
 import { TicketPricingEditor } from "./ticket-pricing-editor";
 import {
   UploadProgressDialog,
   type FileWithProgress,
 } from "./upload-progress-dialog";
 
-const clientFormSchema = tripFormSchema
-  .omit({ assets: true })
-  .superRefine(validateTripPrices);
+const clientFormSchema = tripFormSchema.omit({ assets: true });
 
 type TripFormValues = z.infer<typeof clientFormSchema>;
 
@@ -77,7 +78,7 @@ function describeSaveIssue({ path, message }: z.ZodIssue) {
 
 interface TripFormProps {
   id?: number;
-  initialData?: Partial<TripFormValues & { assets: string[] }>;
+  initialData?: Partial<TripFormValues & DynamicPricingState & { assets: string[]; updatedAt: Date | null; legacyPricingSaved: boolean }>;
 }
 
 export function TripForm({ initialData, id }: TripFormProps) {
@@ -95,8 +96,46 @@ export function TripForm({ initialData, id }: TripFormProps) {
     "/dashboard/trips",
     invalidate,
   );
-  const { mutate: create } = api.trip.adminCreate.useMutation(mutationResponse);
   const { mutate: update } = api.trip.adminUpdate.useMutation(mutationResponse);
+  const [pricingSystem, setPricingSystem] = useState(initialData?.pricingSystem ?? "dynamic_v2");
+  const [pricingTab, setPricingTab] = useState(pricingSystem);
+  const [pricingUpdatedAt, setPricingUpdatedAt] = useState(initialData?.updatedAt ?? null);
+  const pricingEdits = usePricingEdits(id, initialData?.dynamicPricingDraft ?? initialData?.dynamicPricing ??
+    emptyDynamicPricing(initialData?.manualQuote));
+  const { pricing } = pricingEdits;
+  const { mutate: create, isPending: creating } = api.trip.adminCreate.useMutation({
+    ...mutationResponse,
+    onSuccess: (result) => {
+      pricingEdits.commit();
+      mutationResponse.onSuccess(result);
+    },
+  });
+  const [pricingStatus, setPricingStatus] = useState(initialData?.dynamicPricingDraft ? "Draft saved" :
+    initialData?.pricingRevision ? "Dynamic Tickets V2 active" : id && pricingSystem === "legacy" ? "Legacy Pricing active" : "Draft");
+  const { mutate: savePricing, isPending: savingPricing } = api.trip.adminSavePricing.useMutation({
+    onSuccess: (result, variables) => {
+      pricingEdits.commit(result.dynamicPricingDraft ?? result.dynamicPricing ?? pricing);
+      setPricingSystem(result.pricingSystem);
+      setPricingUpdatedAt(result.updatedAt);
+      setPricingStatus(variables.change.action === "draft" ? "Draft saved" :
+        result.pricingSystem === "legacy" ? "Legacy Pricing restored" : "Dynamic Tickets V2 active");
+      if (variables.change.action === "restore") setPricingTab("legacy");
+      void invalidate();
+    },
+    onError: (error) => setSaveIssues(error.message.split("\n")),
+  });
+
+  function applyPricing(action: "draft" | "activate" | "restore") {
+    if (!id) return;
+    if (action === "restore" && pricingEdits.dirty) {
+      setSaveIssues(["Save Draft or discard your pricing edits before restoring Legacy Pricing."]);
+      return;
+    }
+    const issues = action === "restore" ? [] : validateEditorPricing(pricing, action === "activate");
+    setSaveIssues(issues);
+    if (issues.length) return;
+    savePricing({ id, updatedAt: pricingUpdatedAt, change: action === "restore" ? { action } : { action, pricing } });
+  }
 
   const [saveIssues, setSaveIssues] = useState<string[]>([]);
   const [currentUploadingFileIndex, setCurrentUploadingFileIndex] = useState(0);
@@ -196,7 +235,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
 
   // Define form with default values
   const form = useForm<TripFormValues>({
-    resolver: zodResolver(clientFormSchema),
+    resolver: zodResolver(clientFormSchema.superRefine((values, ctx) => validateTripPrices(values, ctx, pricingSystem === "dynamic_v2"))),
     defaultValues: {
       slug: initialData?.slug || "",
       titleEn: initialData?.titleEn || "",
@@ -230,7 +269,7 @@ export function TripForm({ initialData, id }: TripFormProps) {
         "Saturday",
       ],
       duration: initialData?.duration || "",
-      isAvailable: initialData?.isAvailable ?? true,
+      isAvailable: initialData?.isAvailable ?? false,
       isFeatured: initialData?.isFeatured || false,
       serviceFormat: initialData?.serviceFormat ?? null,
       isVip: initialData?.isVip ?? false,
@@ -293,8 +332,10 @@ export function TripForm({ initialData, id }: TripFormProps) {
     return assets.map((asset) => (uploadedAssets.get(asset) ?? asset).preview);
   };
 
-  const handleSubmit = async (value: TripFormValues) => {
-    setSaveIssues([]);
+  const handleSubmit = async (value: TripFormValues, activate = false) => {
+    const issues = id || pricingSystem === "legacy" ? [] : validateEditorPricing(pricing, activate);
+    setSaveIssues(issues);
+    if (issues.length) return;
     try {
       // Ensure slug is properly formatted
       const formattedValue = {
@@ -321,12 +362,16 @@ export function TripForm({ initialData, id }: TripFormProps) {
         await update({
           ...submitValue,
           id,
+          pricingSystem,
           assets,
         });
       } else {
         await create({
           ...submitValue,
           assets,
+          pricing,
+          pricingSystem,
+          activate,
         });
       }
     } catch (error) {
@@ -340,12 +385,24 @@ export function TripForm({ initialData, id }: TripFormProps) {
     }
   };
 
+  const showFormIssues = () => {
+    const schema = clientFormSchema.superRefine((values, ctx) => validateTripPrices(values, ctx, pricingSystem === "dynamic_v2"));
+    const result = schema.safeParse(form.getValues());
+    setSaveIssues(result.success ? [] : result.error.issues.map(describeSaveIssue));
+  };
+
+  function submitTrip(event: FormEvent<HTMLFormElement>) {
+    if ((id || pricingSystem === "legacy") && pricingEdits.dirty) {
+      event.preventDefault();
+      setSaveIssues(["Save or discard your pricing edits before using Save Trip."]);
+      return;
+    }
+    void form.handleSubmit((values) => handleSubmit(values), showFormIssues)(event);
+  }
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit, () => {
-        const result = clientFormSchema.safeParse(form.getValues());
-        setSaveIssues(result.success ? [] : result.error.issues.map(describeSaveIssue));
-      })} className="space-y-8">
+      <form onSubmit={submitTrip} className="space-y-8" noValidate>
         {/* Slug */}
         <FormField
           control={form.control}
@@ -911,6 +968,214 @@ export function TripForm({ initialData, id }: TripFormProps) {
             )}
           />
 
+          {/* Is it available */}
+          <FormField
+            control={form.control}
+            name="isAvailable"
+            render={({ field }) => (
+              <FormItem className="-mt-2 flex items-center gap-2">
+                <FormControl>
+                  <Switch
+                    className="mt-2"
+                    name={field.name}
+                    ref={field.ref}
+                    disabled={field.disabled}
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+                <FormLabel>Available</FormLabel>
+              </FormItem>
+            )}
+          />
+
+          {/* Is it featured */}
+          <FormField
+            control={form.control}
+            name="isFeatured"
+            render={({ field }) => (
+              <FormItem className="-mt-2 flex items-center gap-2">
+                <FormControl>
+                  <Switch
+                    className="mt-2"
+                    name={field.name}
+                    ref={field.ref}
+                    disabled={field.disabled}
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+                <FormLabel>Featured</FormLabel>
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="serviceFormat"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Tour format</FormLabel>
+                <Select
+                  value={field.value ?? "unclassified"}
+                  onValueChange={(value) =>
+                    field.onChange(value === "unclassified" ? null : value)
+                  }
+                >
+                  <FormControl>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="unclassified">Unclassified</SelectItem>
+                    <SelectItem value="group">Group</SelectItem>
+                    <SelectItem value="private">Private</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          {([
+            ["isVip", "VIP"],
+            ["featuredOnHomepage", "Featured on homepage"],
+            ["isRecommended", "Recommended Tour"],
+          ] as const).map(([name, label]) => (
+            <FormField
+              key={name}
+              control={form.control}
+              name={name}
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2">
+                  <FormControl>
+                    <Switch
+                      checked={field.value ?? false}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormLabel>{label}</FormLabel>
+                </FormItem>
+              )}
+            />
+          ))}
+
+          <FormField control={form.control} name="pickupAreas" render={({ field }) => {
+            const areas = field.value ?? [];
+            const primary = form.watch("destinationId");
+            if (!areas.length && form.watch("serviceFormat") !== "private" && !form.watch("isVip")) return <></>;
+            return (
+              <FormItem className="space-y-3 rounded-lg border p-4">
+                <FormLabel>Additional pickup areas</FormLabel>
+                <FormDescription>The primary destination is included. Additional fees apply once per group. Zero means free.</FormDescription>
+                <select className="w-full rounded-md border bg-background p-2" value=""
+                  onChange={(event) => {
+                    const destinationId = Number(event.target.value);
+                    if (destinationId && areas.length < 100) field.onChange([...areas, { destinationId, usdCents: 0, eurCents: 0 }]);
+                  }}>
+                  <option value="">Add an existing destination</option>
+                  {destinations?.filter(({ id }) => id !== primary && !areas.some((area) => area.destinationId === id))
+                    .map((item) => <option key={item.id} value={item.id}>{item.country.nameEn} · {item.nameEn}</option>)}
+                </select>
+                {areas.map((area, index) => (
+                  <div key={area.destinationId} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
+                    <span className="font-medium sm:col-span-2">
+                      {destinations?.find(({ id }) => id === area.destinationId)?.nameEn ?? area.destinationId}
+                    </span>
+                    {([["usdCents", "USD"], ["eurCents", "EUR"]] as const).map(([key, currency]) => (
+                      <label key={key} className="grid gap-1">Fee ({currency})
+                        <Input type="number" min={0} max={10000} step={0.01} value={area[key] / 100}
+                          onChange={(event) => field.onChange(areas.map((item, i) =>
+                            i === index ? { ...item, [key]: Math.round(Number(event.target.value) * 100) } : item))} />
+                      </label>
+                    ))}
+                    <Button type="button" variant="outline" onClick={() => field.onChange(areas.filter((_, i) => i !== index))}>Remove</Button>
+                  </div>
+                ))}
+                <FormMessage />
+              </FormItem>
+            );
+          }} />
+
+          {/* Promotional badge */}
+          <FormField
+            control={form.control}
+            name="badge"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Trip Badge</FormLabel>
+                <Select
+                  value={field.value ?? "none"}
+                  onValueChange={(value) =>
+                    field.onChange(value === "none" ? null : value)
+                  }
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a badge" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="none">
+                      {getNoTripBadgeLabel(locale)}
+                    </SelectItem>
+                    {tripBadges.map((badge) => (
+                      <SelectItem key={badge} value={badge}>
+                        {getTripBadgeLabel(badge, locale)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          {/* Is confirmation action required */}
+          <FormField
+            control={form.control}
+            name="isConfirmationRequired"
+            render={({ field }) => (
+              <FormItem className="-mt-2 flex items-center gap-2">
+                <FormControl>
+                  <Switch
+                    className="mt-2"
+                    name={field.name}
+                    ref={field.ref}
+                    disabled={field.disabled}
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+                <FormLabel>Required Confirmation</FormLabel>
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <section id="pricing" className="space-y-4 rounded-xl border p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-semibold">Pricing &amp; Tickets</h3>
+            <span role="status" className="text-sm text-muted-foreground">{pricingStatus}</span>
+          </div>
+          {(!id || pricingSystem === "legacy") && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Pricing system">
+              <Button type="button" variant={pricingTab === "legacy" ? "default" : "outline"}
+                aria-pressed={pricingTab === "legacy"} onClick={() => { if (!id) setPricingSystem("legacy"); setPricingTab("legacy"); }}>Legacy Pricing</Button>
+              <Button type="button" variant={pricingTab === "dynamic_v2" ? "default" : "outline"}
+                aria-pressed={pricingTab === "dynamic_v2"} onClick={() => { if (!id) setPricingSystem("dynamic_v2"); setPricingTab("dynamic_v2"); }}>Dynamic Tickets V2</Button>
+            </div>
+          )}
+          {pricingEdits.dirty && <div className="flex flex-wrap items-center gap-2 text-sm">
+            <p role="status">{pricingEdits.recovered ? "Unsaved pricing edits recovered in this tab." : "Unsaved pricing edits"}</p>
+            <Button type="button" variant="outline" size="sm" disabled={savingPricing || creating}
+              onClick={() => { pricingEdits.discard(); setSaveIssues([]); }}>Discard pricing edits</Button>
+          </div>}
+          {pricingTab === "legacy" ? <div className="grid gap-4 sm:grid-cols-2">
+            <FormField control={form.control} name="manualQuote" render={({ field }) => (
+              <FormItem className="flex items-center gap-2 sm:col-span-2">
+                <FormControl><Switch checked={field.value ?? false} onCheckedChange={field.onChange} /></FormControl>
+                <FormLabel>Price on Request</FormLabel>
+              </FormItem>
+            )} />
           {/* Russian Price */}
           <FormField
             control={form.control}
@@ -1062,110 +1327,19 @@ export function TripForm({ initialData, id }: TripFormProps) {
             )}
           />
 
-          {/* Is it available */}
-          <FormField
-            control={form.control}
-            name="isAvailable"
-            render={({ field }) => (
-              <FormItem className="-mt-2 flex items-center gap-2">
-                <FormControl>
-                  <Switch
-                    className="mt-2"
-                    name={field.name}
-                    ref={field.ref}
-                    disabled={field.disabled}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-                <FormLabel>Available</FormLabel>
-              </FormItem>
-            )}
-          />
-
-          {/* Is it featured */}
-          <FormField
-            control={form.control}
-            name="isFeatured"
-            render={({ field }) => (
-              <FormItem className="-mt-2 flex items-center gap-2">
-                <FormControl>
-                  <Switch
-                    className="mt-2"
-                    name={field.name}
-                    ref={field.ref}
-                    disabled={field.disabled}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-                <FormLabel>Featured</FormLabel>
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="serviceFormat"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Tour format</FormLabel>
-                <Select
-                  value={field.value ?? "unclassified"}
-                  onValueChange={(value) =>
-                    field.onChange(value === "unclassified" ? null : value)
-                  }
-                >
-                  <FormControl>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="unclassified">Unclassified</SelectItem>
-                    <SelectItem value="group">Group</SelectItem>
-                    <SelectItem value="private">Private</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {([
-            ["isVip", "VIP"],
-            ["featuredOnHomepage", "Featured on homepage"],
-            ["isRecommended", "Recommended Tour"],
-            ["manualQuote", "Request a quote"],
-          ] as const).map(([name, label]) => (
-            <FormField
-              key={name}
-              control={form.control}
-              name={name}
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-2">
-                  <FormControl>
-                    <Switch
-                      checked={field.value ?? false}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <FormLabel>{label}</FormLabel>
-                </FormItem>
-              )}
-            />
-          ))}
-
           <FormField
             control={form.control}
             name="partyPricesInCents"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Party pricing in USD cents, per person</FormLabel>
+                <FormLabel>Party prices (USD per person)</FormLabel>
                 <FormControl>
                   <Input
-                    defaultValue={field.value?.join(", ")}
-                    placeholder="7500, 4000, 3000, 2500"
+                    defaultValue={field.value?.map((amount) => amount / 100).join(", ")}
+                    placeholder="75, 40, 30, 25"
                     onChange={(event) => {
                       const value = event.target.value.trim();
-                      field.onChange(value ? value.split(",").map((entry) => entry.trim() ? Number(entry) : NaN) : []);
+                      field.onChange(value ? value.split(",").map((entry) => entry.trim() ? Math.round(Number(entry) * 100) : NaN) : []);
                     }}
                     onBlur={field.onBlur}
                   />
@@ -1176,106 +1350,33 @@ export function TripForm({ initialData, id }: TripFormProps) {
             )}
           />
 
-          <FormField control={form.control} name="pickupAreas" render={({ field }) => {
-            const areas = field.value ?? [];
-            const primary = form.watch("destinationId");
-            if (!areas.length && form.watch("serviceFormat") !== "private" && !form.watch("isVip")) return <></>;
-            return (
-              <FormItem className="space-y-3 rounded-lg border p-4">
-                <FormLabel>Additional pickup areas</FormLabel>
-                <FormDescription>The primary destination is included. Additional fees apply once per group. Zero means free.</FormDescription>
-                <select className="w-full rounded-md border bg-background p-2" value=""
-                  onChange={(event) => {
-                    const destinationId = Number(event.target.value);
-                    if (destinationId && areas.length < 100) field.onChange([...areas, { destinationId, usdCents: 0, eurCents: 0 }]);
-                  }}>
-                  <option value="">Add an existing destination</option>
-                  {destinations?.filter(({ id }) => id !== primary && !areas.some((area) => area.destinationId === id))
-                    .map((item) => <option key={item.id} value={item.id}>{item.country.nameEn} · {item.nameEn}</option>)}
-                </select>
-                {areas.map((area, index) => (
-                  <div key={area.destinationId} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
-                    <span className="font-medium sm:col-span-2">
-                      {destinations?.find(({ id }) => id === area.destinationId)?.nameEn ?? area.destinationId}
-                    </span>
-                    {([["usdCents", "USD"], ["eurCents", "EUR"]] as const).map(([key, currency]) => (
-                      <label key={key} className="grid gap-1">Fee ({currency})
-                        <Input type="number" min={0} max={10000} step={0.01} value={area[key] / 100}
-                          onChange={(event) => field.onChange(areas.map((item, i) =>
-                            i === index ? { ...item, [key]: Math.round(Number(event.target.value) * 100) } : item))} />
-                      </label>
-                    ))}
-                    <Button type="button" variant="outline" onClick={() => field.onChange(areas.filter((_, i) => i !== index))}>Remove</Button>
-                  </div>
-                ))}
-                <FormMessage />
-              </FormItem>
-            );
-          }} />
-
           <FormField control={form.control} name="ticketPricing" render={({ field }) => (
-            <FormItem>
+            <FormItem className="sm:col-span-2">
               <TicketPricingEditor value={field.value} onChange={field.onChange}
                 privateOrVip={form.watch("serviceFormat") === "private" || !!form.watch("isVip")}
                 adultPrice={form.watch("adultPrice")} englishAdultPrice={form.watch("englishAdultPrice")} />
             </FormItem>
           )} />
 
-          {/* Promotional badge */}
-          <FormField
-            control={form.control}
-            name="badge"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Trip Badge</FormLabel>
-                <Select
-                  value={field.value ?? "none"}
-                  onValueChange={(value) =>
-                    field.onChange(value === "none" ? null : value)
-                  }
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a badge" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="none">
-                      {getNoTripBadgeLabel(locale)}
-                    </SelectItem>
-                    {tripBadges.map((badge) => (
-                      <SelectItem key={badge} value={badge}>
-                        {getTripBadgeLabel(badge, locale)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          {/* Is confirmation action required */}
-          <FormField
-            control={form.control}
-            name="isConfirmationRequired"
-            render={({ field }) => (
-              <FormItem className="-mt-2 flex items-center gap-2">
-                <FormControl>
-                  <Switch
-                    className="mt-2"
-                    name={field.name}
-                    ref={field.ref}
-                    disabled={field.disabled}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-                <FormLabel>Required Confirmation</FormLabel>
-              </FormItem>
-            )}
-          />
-        </div>
+          </div> : <>
+            <fieldset disabled={savingPricing || creating} className="min-w-0">
+              <DynamicPricingEditor value={pricing} onChange={pricingEdits.edit} />
+            </fieldset>
+            <div className="flex flex-wrap gap-2">
+              {id ? <>
+                <Button type="button" variant="outline" disabled={savingPricing} onClick={() => applyPricing("draft")}>Save Draft</Button>
+                <Button type="button" disabled={savingPricing} onClick={() => applyPricing("activate")}>Save &amp; Activate</Button>
+                {pricingSystem === "dynamic_v2" && initialData?.legacyPricingSaved && (
+                  <Button type="button" variant="outline" disabled={savingPricing} onClick={() => applyPricing("restore")}>Restore Legacy Pricing</Button>
+                )}
+              </> : (
+                <Button type="button" onClick={form.handleSubmit((values) => handleSubmit(values, true), showFormIssues)}>
+                  Save &amp; Activate
+                </Button>
+              )}
+            </div>
+          </>}
+        </section>
 
         {saveIssues.length > 0 && (
           <div role="alert" className="space-y-1 text-sm text-destructive">
@@ -1285,8 +1386,8 @@ export function TripForm({ initialData, id }: TripFormProps) {
             </ul>
           </div>
         )}
-        <Button type="submit" className="w-full md:w-auto">
-          Save Trip
+        <Button type="submit" disabled={savingPricing || creating} className="w-full md:w-auto">
+          {id || pricingSystem === "legacy" ? "Save Trip" : "Save Draft"}
         </Button>
       </form>
     </Form>

@@ -1,4 +1,5 @@
 "use client";
+import { pricingLabels } from "@/lib/dynamic-pricing-labels";
 import { pickupLabels } from "@/lib/pickup-pricing";
 import {
   ArrowLeft,
@@ -98,6 +99,8 @@ export function BookingDetails({ booking }: { booking: Booking }) {
   const adultTotal = adults * adultPrice;
   const childTotal = children * childPrice;
   const savedTickets = data.ticketPriceSnapshot;
+  const dynamicTickets = savedTickets && "version" in savedTickets ? savedTickets : null;
+  const ticketLabels = pricingLabels(locale);
   const pickup = data.pickupSnapshot;
   const pickupMoney = pickup && new Intl.NumberFormat(locale, { style: "currency", currency: pickup.currency });
   const savedMoney = savedTickets && new Intl.NumberFormat(locale, { style: "currency", currency: savedTickets.currency });
@@ -225,9 +228,13 @@ export function BookingDetails({ booking }: { booking: Booking }) {
                 )}
                 {savedTickets && savedMoney ? (
                   <div className="space-y-1 text-sm">
+                    {dynamicTickets && <p>{ticketLabels.travelers} {dynamicTickets.people} · {ticketLabels.seats} {dynamicTickets.seats}</p>}
                     {savedTickets.items.map((item) => (
                       <div key={item.id} className="flex justify-between gap-3">
-                        <span>{item.labels[locale as keyof typeof item.labels] ?? item.label} ({item.quantity}) × {savedMoney.format(item.unitPriceInCents / 100)}</span>
+                        <span>{item.quantity} × {item.labels[locale as keyof typeof item.labels] ?? item.label}
+                          {"guests" in item && item.guests && ` · ${ticketLabels.guest} ${item.guests.join(", ")}`}
+                          {!dynamicTickets && ` · ${savedMoney.format(item.unitPriceInCents / 100)}`}
+                        </span>
                         <span>{savedMoney.format(item.subtotalInCents / 100)}</span>
                       </div>
                     ))}
