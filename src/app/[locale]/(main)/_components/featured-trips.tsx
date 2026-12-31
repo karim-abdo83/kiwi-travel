@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
 import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
+import { PublicTourCardLink } from "@/components/public-tour-card-link";
 
 export default function FeaturedTrips() {
   const t = useTranslations("HomePage.featuredTrips");
@@ -112,10 +113,10 @@ export default function FeaturedTrips() {
                   key={trip.id}
                   className="public-tour-slide flex basis-full pl-2 sm:basis-1/2 sm:pl-4 lg:basis-1/3 xl:basis-1/4"
                 >
-                  <Link href={`/trips/${trip.slug}`} className="public-tour-item w-full min-w-0">
+                  <div className="public-tour-item w-full min-w-0">
                     <Card
                       id={`book-trip-outside-id-${trip.id}`}
-                      className="public-tour-card w-full overflow-hidden"
+                      className="public-tour-card public-tour-card-clickable w-full overflow-hidden"
                     >
                       <CardHeader className="relative shrink-0 p-0">
                         <TripCardBadge badge={trip.badge} />
@@ -139,10 +140,11 @@ export default function FeaturedTrips() {
                         <TripCardInfo trip={trip} />
                       </CardContent>
                       <PublicTourCardFooter trip={trip} locale={locale}
-                        action={<Button>{t("buttonLabel")}</Button>}
+                        action={<Button asChild><Link href={`/trips/${trip.slug}`}>{t("buttonLabel")}</Link></Button>}
                       />
+                      <PublicTourCardLink href={`/trips/${trip.slug}`} label={localeAttribute(trip, "title")} />
                     </Card>
-                  </Link>
+                  </div>
                 </CarouselItem>
               ))}
             </CarouselContent>

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
 import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
+import { PublicTourCardLink } from "@/components/public-tour-card-link";
 import {
   Select,
   SelectContent,
@@ -202,12 +203,11 @@ export function DestinationTrips({
       ) : (
         <div className="mb-12 public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {visibleTrips.map((trip) => (
-            <Link
+            <div
               key={trip.slug}
-              href={`/trips/${trip.slug}`}
               className="public-tour-item min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
             >
-              <Card className="public-tour-card">
+              <Card className="public-tour-card public-tour-card-clickable">
                 <CardHeader className="relative h-48 w-full shrink-0 p-0">
                   <TripCardBadge badge={trip.badge} />
                   {offSet.has(trip.slug) && (
@@ -239,10 +239,11 @@ export function DestinationTrips({
                   </p>
                 </CardContent>
                 <PublicTourCardFooter trip={trip} locale={locale}
-                  action={<Button>{t("bookNow")}</Button>}
+                  action={<Button asChild><Link href={`/trips/${trip.slug}`}>{t("bookNow")}</Link></Button>}
                 />
+                <PublicTourCardLink href={`/trips/${trip.slug}`} label={localeAttribute(trip, "title")} />
               </Card>
-            </Link>
+            </div>
           ))}
         </div>
       )}

@@ -6,6 +6,7 @@ import { AssetGallery } from "@/components/asset-gallery";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
 import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
+import { PublicTourCardLink } from "@/components/public-tour-card-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -757,12 +758,11 @@ export default async function TripDetailsPage({
             <p className="mt-16 text-2xl font-bold">{t("youMayLike")}</p>
             <div className="!mb-24 public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
               {similarTrips.map((trip) => (
-                <Link
+                <div
                   key={trip.slug}
-                  href={`/trips/${trip.slug}`}
                   className="public-tour-item min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
                 >
-                  <Card id={`book-trip-outside-id-${trip.id}`} className="public-tour-card">
+                  <Card id={`book-trip-outside-id-${trip.id}`} className="public-tour-card public-tour-card-clickable">
                     <CardHeader className="relative h-48 w-full shrink-0 p-0">
                       <TripCardBadge badge={trip.badge} />
                       <Image
@@ -784,10 +784,11 @@ export default async function TripDetailsPage({
                       <TripCardInfo trip={trip} />
                     </CardContent>
                     <PublicTourCardFooter trip={trip} locale={locale}
-                      action={<Button>{t("bookNow")}</Button>}
+                      action={<Button asChild><Link href={`/trips/${trip.slug}`}>{t("bookNow")}</Link></Button>}
                     />
+                    <PublicTourCardLink href={`/trips/${trip.slug}`} label={localeAttribute(trip, "title")} />
                   </Card>
-                </Link>
+                </div>
               ))}
             </div>
           </>

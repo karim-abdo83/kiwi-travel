@@ -1,5 +1,6 @@
 import { TripCardInfo } from "@/components/trip-card-info";
 import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
+import { PublicTourCardLink } from "@/components/public-tour-card-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Link } from "@/i18n/routing";
@@ -43,12 +44,11 @@ export function CleanExcursionCards({
 
       <div className="public-tour-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
         {allowedTrips.map((trip) => (
-          <Link
+          <div
             key={trip.slug}
-            href={`/trips/${trip.slug}`}
             className="public-tour-item min-w-0 overflow-hidden rounded-lg transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl hover:shadow-gray-200 dark:hover:shadow-gray-800"
           >
-            <Card className="public-tour-card">
+            <Card className="public-tour-card public-tour-card-clickable">
               <CardHeader className="relative h-48 w-full shrink-0 p-0">
                 <Image
                   src={mainImage(trip.assetsUrls)}
@@ -68,10 +68,11 @@ export function CleanExcursionCards({
                 <TripCardInfo trip={trip} />
               </CardContent>
               <PublicTourCardFooter trip={trip} locale="en"
-                action={<Button>Book Now</Button>}
+                action={<Button asChild><Link href={`/trips/${trip.slug}`}>Book Now</Link></Button>}
               />
+              <PublicTourCardLink href={`/trips/${trip.slug}`} label={trip.displayTitle} />
             </Card>
-          </Link>
+          </div>
         ))}
       </div>
     </section>
