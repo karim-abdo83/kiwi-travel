@@ -428,6 +428,20 @@
       "when": 1798646401000,
       "tag": "0060_legacy_pricing_provenance",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0061_ticket_label_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798848000000,
+      "tag": "0062_rename_russian_child_ticket_label",
+      "breakpoints": true
     }
   ]
 }

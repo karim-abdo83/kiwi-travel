@@ -29,6 +29,7 @@ import {
   tripPickupArea,
   tripToFeature,
   tripToTripType,
+  ticketLabelSuggestion,
 } from "@/server/db/schema";
 import {
   days,
@@ -104,7 +105,22 @@ const cardPricingFields = {
   dynamicAdvertised: true,
 } as const;
 
+function dynamicTicketLabelSuggestions(pricing: import("@/lib/dynamic-pricing").DynamicPricing | undefined) {
+  const labels = new Map<string, { id: string; language: "ru" | "en" | "de"; label: string }>();
+  for (const [market, language] of [["ru", "ru"], ["enDe", "en"], ["enDe", "de"]] as const) {
+    for (const ticket of pricing?.[market]?.tickets ?? []) {
+      const label = ticket.labels[language]?.trim();
+      if (label) labels.set(`${language}:${label}`, { id: randomUUID(), language, label });
+    }
+  }
+  return [...labels.values()];
+}
+
 export const tripRouter = createTRPCRouter({
+  ticketLabelSuggestions: adminProcedure.query(async ({ ctx }) =>
+    ctx.db.select({ language: ticketLabelSuggestion.language, label: ticketLabelSuggestion.label })
+      .from(ticketLabelSuggestion).orderBy(ticketLabelSuggestion.label),
+  ),
   adminList: adminProcedure.query(async ({ ctx }) => {
     return await ctx.db.query.trip.findMany({
       with: {
@@ -222,6 +238,8 @@ export const tripRouter = createTRPCRouter({
           partyPricesInCents: legacy ? input.partyPricesInCents : [],
         }).returning({ id: trip.id });
         const tripId = result!.id;
+        const labels = dynamicTicketLabelSuggestions(pricing);
+        if (labels.length) await tx.insert(ticketLabelSuggestion).values(labels).onConflictDoNothing();
         if (pickupAreas?.length) await tx.insert(tripPickupArea).values(pickupAreas.map((area) => ({ ...area, tripId })));
         await tx.insert(tripToFeature).values(input.features.map((featureId) => ({ tripId, featureId })));
         await tx.insert(tripToTripType).values(input.tripTypes.map((tripTypeId) => ({ tripId, tripTypeId })));
@@ -242,6 +260,10 @@ export const tripRouter = createTRPCRouter({
           throw new TRPCError({ code: "CONFLICT", message: "This trip was updated. Reload the editor before saving pricing." });
         }
         const change = changePricing(current, input.change);
+        if (input.change.action !== "restore") {
+          const labels = dynamicTicketLabelSuggestions(input.change.pricing);
+          if (labels.length) await tx.insert(ticketLabelSuggestion).values(labels).onConflictDoNothing();
+        }
         const [updated] = await tx.update(trip).set(change).where(eq(trip.id, input.id)).returning({
           pricingSystem: trip.pricingSystem, dynamicPricing: trip.dynamicPricing,
           dynamicPricingDraft: trip.dynamicPricingDraft, updatedAt: trip.updatedAt,
