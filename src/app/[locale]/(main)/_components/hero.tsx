@@ -37,7 +37,7 @@ export default function Hero() {
       </div>
 
       <div className="relative w-full mt-16">
-        <div className="absolute left-1/2 -translate-x-1/2 -bottom-1/2 w-full max-w-4xl px-4 z-50">
+        <div className="absolute left-1/2 -translate-x-1/2 -bottom-1/2 w-full max-w-4xl px-4 z-20">
           <div>
             <SearchCard />
           </div>

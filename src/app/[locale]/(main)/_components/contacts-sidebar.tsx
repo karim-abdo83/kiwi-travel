@@ -11,7 +11,7 @@ const ContactsSidebar = async () => {
       : "https://t.me/karimtours";
   return (
     <ul
-      className="fixed right-0 top-1/3 z-40 grid -translate-y-1/2 gap-4 rounded-l-lg border-b-2 border-l-2 border-t-2 border-primary/50 bg-accent p-4 shadow-lg"
+      className="fixed right-0 top-1/3 z-30 grid -translate-y-1/2 gap-4 rounded-l-lg border-b-2 border-l-2 border-t-2 border-primary/50 bg-accent p-4 shadow-lg"
       style={{ boxSizing: "border-box" }}
     >
       <li>

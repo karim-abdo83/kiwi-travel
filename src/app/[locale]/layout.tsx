@@ -159,7 +159,12 @@ export default async function RootLayout({
         </noscript>}
         <NextIntlClientProvider>
           <Providers locale={locale}>
-            <TawkLiveChat locale={locale} />
+            <TawkLiveChat
+              locale={locale}
+              previewForceShow={
+                isPreview && process.env.TAWK_PREVIEW_FORCE_SHOW === "true"
+              }
+            />
             <Suspense>
               <UTSSR />
             </Suspense>
