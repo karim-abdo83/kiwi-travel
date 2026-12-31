@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
 import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
+import { PublicTourCardLink } from "@/components/public-tour-card-link";
 import { PLACEHOLDER_IMAGE, TRIP_SEARCH_PAGE_SIZE } from "@/constants";
 import { Link } from "@/i18n/routing";
 import { searchDisplayName } from "@/lib/tour-search";
@@ -99,7 +100,7 @@ export function TripResults() {
           <Card
             key={trip.id}
             id={`book-trip-outside-id-${trip.id}`}
-            className="public-tour-card relative min-w-0 overflow-hidden"
+            className="public-tour-card public-tour-card-clickable relative min-w-0 overflow-hidden"
           >
             {trip.isFeatured && !trip.badge && (
               <div className="absolute -left-10 top-10 z-10 w-48 -rotate-45 bg-red-500 py-[1px] text-center text-primary-foreground">
@@ -117,16 +118,11 @@ export function TripResults() {
             </div>
             <CardContent className="public-tour-body">
               <h3 className="public-tour-title">
-                <Link
-                  href={`/trips/${trip.slug}`}
-                  className="after:absolute after:inset-0 after:content-['']"
-                >
-                  {searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
-                </Link>
+                {searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
               </h3>
               <Link
                 href={`/destinations/${trip.destinationSlug}`}
-                className="relative z-10 mx-auto mt-1 flex w-fit max-w-full items-center text-sm text-muted-foreground hover:text-primary"
+                className="public-tour-card-control mx-auto mt-1 flex w-fit max-w-full items-center text-sm text-muted-foreground hover:text-primary"
               >
                 <MapPin className="mr-1 h-4 w-4 shrink-0" />
                 {searchDisplayName(locale, { en: trip.locationEn, ru: trip.locationRu, de: trip.locationDe, tr: trip.locationTr })}
@@ -135,9 +131,13 @@ export function TripResults() {
               <TripCardInfo trip={trip} />
             </CardContent>
             <PublicTourCardFooter trip={trip} locale={locale} perPersonLabel={t("tripCardPricePerPerson")}
-              action={<Button asChild className="relative z-10 w-full">
+              action={<Button asChild className="w-full">
                 <Link href={`/trips/${trip.slug}`}>{t("viewDetailsButton")}</Link>
               </Button>}
+            />
+            <PublicTourCardLink
+              href={`/trips/${trip.slug}`}
+              label={searchDisplayName(locale, { en: trip.titleEn, ru: trip.titleRu, de: trip.titleDe, tr: trip.titleTr })}
             />
           </Card>
         ))}

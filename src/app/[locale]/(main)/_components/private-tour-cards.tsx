@@ -1,4 +1,5 @@
 import { PublicTourCardFooter } from "@/components/public-tour-card-footer";
+import { PublicTourCardLink } from "@/components/public-tour-card-link";
 import { TripCardBadge } from "@/components/trip-card-badge";
 import { TripCardInfo } from "@/components/trip-card-info";
 import { resolveCardPrice } from "@/lib/group-card-price";
@@ -17,11 +18,7 @@ export function PrivateTourCards({ tours, locale }: { tours: PrivateTour[]; loca
       {tours.map((tour) => {
         const price = resolveCardPrice(tour, locale);
         return (
-          <Link
-            className="public-tour-card min-w-0 overflow-hidden rounded-xl border bg-card shadow"
-            key={tour.id}
-            href={`/trips/${tour.slug}`}
-          >
+          <div className="public-tour-card public-tour-card-clickable min-w-0 overflow-hidden rounded-xl border bg-card shadow" key={tour.id}>
             <div className="relative h-48 shrink-0">
               <TripCardBadge badge={tour.badge} />
               <Image src={tour.image || PLACEHOLDER_IMAGE} alt="" width={480} height={270} className="h-full w-full object-cover" />
@@ -34,9 +31,10 @@ export function PrivateTourCards({ tours, locale }: { tours: PrivateTour[]; loca
             <PublicTourCardFooter
               trip={tour}
               locale={locale}
-              action={<span>{tour.pricingSystem === "legacy" && tour.manualQuote || price.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</span>}
+              action={<Link href={`/trips/${tour.slug}`}>{tour.pricingSystem === "legacy" && tour.manualQuote || price.kind === "quote" ? quoteLabel(locale) : tour.confirmation ? labels.request : labels.book}</Link>}
             />
-          </Link>
+            <PublicTourCardLink href={`/trips/${tour.slug}`} label={tour.title ?? tour.slug} />
+          </div>
         );
       })}
     </div>

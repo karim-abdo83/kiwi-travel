@@ -25,6 +25,7 @@ import {
   type PricingTicket,
 } from "@/lib/dynamic-pricing";
 import { quoteLabel } from "@/lib/private-tours";
+import { api } from "@/trpc/react";
 
 const methods = {
   person: "Per Person",
@@ -59,6 +60,7 @@ export function DynamicPricingEditor({
     "en",
   );
   const [selection, setSelection] = useState<DynamicSelection>({ lines: [] });
+  const { data: savedSuggestions = [] } = api.trip.ticketLabelSuggestions.useQuery();
   const locale: PricingLocale = market === "ru" ? "ru" : internationalLocale;
   const plan = value[market];
   const currency = pricingCurrencies[market];
@@ -271,6 +273,7 @@ export function DynamicPricingEditor({
                         <label key={language} className="grid gap-1 text-sm">
                           Ticket name ({language.toUpperCase()})
                           <Input
+                            list={`ticket-label-suggestions-${language}`}
                             maxLength={100}
                             value={ticket.labels[language] ?? ""}
                             onChange={(event) =>
@@ -282,6 +285,13 @@ export function DynamicPricingEditor({
                               })
                             }
                           />
+                          <datalist id={`ticket-label-suggestions-${language}`}>
+                            {savedSuggestions
+                              .filter((suggestion) => suggestion.language === language)
+                              .map((suggestion) => (
+                                <option key={`${suggestion.language}:${suggestion.label}`} value={suggestion.label} />
+                              ))}
+                          </datalist>
                         </label>
                       ))}
                       <NumberField
