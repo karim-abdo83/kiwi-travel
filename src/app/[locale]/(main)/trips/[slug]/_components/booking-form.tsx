@@ -61,7 +61,8 @@ import {
   Star,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { useLocale } from "next-intl";
 import { formatRating } from "@/lib/utils";
@@ -414,9 +415,21 @@ const BookingSubmitDialog = ({
     },
   });
 
+  const bookingFormSchema = useMemo(
+    () =>
+      tripBookingUiFormSchema.extend({
+        email: z
+          .string()
+          .trim()
+          .min(1, t("emailRequired"))
+          .email(t("emailInvalid")),
+      }),
+    [t],
+  );
+
   // Initialize the form
   const form = useForm<TripBookingFormValues>({
-    resolver: zodResolver(tripBookingUiFormSchema),
+    resolver: zodResolver(bookingFormSchema),
     defaultValues: {
       name: "",
       adultsCount: 1,
@@ -482,10 +495,11 @@ const BookingSubmitDialog = ({
   function onSubmit(data: TripBookingFormValues) {
     if (isPending || groupTotal === null || invalidSelection || (availablePickupAreas.length && !pickup)) return;
 
-    if (!isSignedIn && !data.email) {
+    const normalizedEmail = data.email.trim();
+    if (!normalizedEmail) {
       form.setError("email", {
         type: "required",
-        message: "Email is required for guest bookings",
+        message: t("emailRequired"),
       });
       return;
     }
@@ -495,7 +509,7 @@ const BookingSubmitDialog = ({
       ...data,
       date: format(data.date, "yyyy-MM-dd"),
       tripId,
-      email: data.email || "",
+      email: normalizedEmail,
       attribution: serializeAttribution(),
       bookingLocale,
       pricingLocale: bookingLocale,
@@ -541,6 +555,7 @@ const BookingSubmitDialog = ({
         <Form {...form}>
           <form
             id={`book-trip-form-id-${tripId}`}
+            noValidate
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-4"
           >
@@ -611,6 +626,27 @@ const BookingSubmitDialog = ({
 
             <FormField
               control={form.control}
+              name="email"
+              render={({ field, fieldState }) => (
+                <FormItem>
+                  <FormLabel>{t("bookingEmail")}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="email"
+                      autoComplete="email"
+                      required
+                      placeholder="email@example.com"
+                      {...field}
+                      className={fieldState.invalid ? "border-red-500" : ""}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
               name="name"
               render={({ field, fieldState }) => (
                 <FormItem>
@@ -626,34 +662,6 @@ const BookingSubmitDialog = ({
                 </FormItem>
               )}
             />
-
-            {!isSignedIn && (
-              <FormField
-                control={form.control}
-                name="email"
-                rules={{
-                  required: "Email is required for guest bookings",
-                  pattern: {
-                    value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                    message: "Please enter a valid email address",
-                  },
-                }}
-                render={({ field, fieldState }) => (
-                  <FormItem>
-                    <FormLabel>{t("bookingEmail")}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="email"
-                        placeholder="email@example.com"
-                        {...field}
-                        className={fieldState.invalid ? "border-red-500" : ""}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
 
             <div>
               <FormField

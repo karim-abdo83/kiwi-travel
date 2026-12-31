@@ -153,6 +153,10 @@ export const BookingsList = () => {
       header: "User Phone",
     },
     {
+      accessorKey: "userEmail",
+      header: "User Email",
+    },
+    {
       id: "trip",
       header: "Trip",
       cell: ({ row }) => (

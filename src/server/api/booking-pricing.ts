@@ -10,7 +10,7 @@ import type { z } from "zod";
 export function resolveBookingPricing(
   trip: CardPricing & Partial<Pick<DynamicPricingState, "dynamicPricing" | "pricingRevision">> &
     { childTripPriceInCents: number; isAvailable?: boolean },
-  input: z.infer<typeof tripBookingFormSchema>,
+  input: Omit<z.infer<typeof tripBookingFormSchema>, "email"> & { email?: string },
   locale: string,
   options: PickupOption[] = [],
 ) {

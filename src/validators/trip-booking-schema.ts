@@ -23,7 +23,7 @@ const tripBookingFields = {
       /^(?:\+?(\d{1,3}))?[-. (]*([\d]{1,14})(?:[-. ]*([\d]{1,14}))?(?:[-. ]*([\d]{1,14}))?(?: *x(\d+))?$/,
       "Please enter a valid phone number",
     ),
-  email: z.string().optional(),
+  email: z.string().trim().min(1, "emailRequired").email("emailInvalid"),
   hotelNameAddress: z.string().optional(),
   roomNumberOrSpecialRequests: z.string().optional(),
   attribution: z.string().max(10000).optional(),

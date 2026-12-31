@@ -102,6 +102,10 @@ export const BookingEmail = ({
                   <td style={tdRight}>{bookingData.fullName}</td>
                 </tr>
                 <tr>
+                  <td style={tdLeft}>Email</td>
+                  <td style={tdRight}>{bookingData.email || "-"}</td>
+                </tr>
+                <tr>
                   <td style={tdLeft}>Service (Trip)</td>
                   <td style={tdRight}>{bookingData.tripTitle}</td>
                 </tr>

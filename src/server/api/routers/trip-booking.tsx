@@ -266,7 +266,7 @@ export const tripBookingRouter = createTRPCRouter({
               ? `${user.firstName} ${user.lastName}`
               : user.firstName || null),
           userPhone: input.phone,
-          userEmail: user.emailAddresses[0]!.emailAddress,
+          userEmail: input.email,
           totalPriceInCents,
           pickupSnapshot,
           ticketPriceSnapshot,
@@ -298,7 +298,7 @@ export const tripBookingRouter = createTRPCRouter({
               tripTitleEn: trip.titleEn,
               tripTitleDe: trip.titleDe,
               customerName: input.name || user.firstName || "Guest",
-              customerEmail: user.emailAddresses[0]?.emailAddress || "",
+              customerEmail: input.email,
               customerPhone: input.phone,
               hotelNameAddress: input.hotelNameAddress,
               roomNumberOrSpecialRequests: input.roomNumberOrSpecialRequests,
@@ -343,7 +343,7 @@ export const tripBookingRouter = createTRPCRouter({
               (user.firstName && user.lastName
                 ? `${user.firstName} ${user.lastName}`
                 : user.firstName || "Guest User"),
-            email: user.emailAddresses[0]!.emailAddress,
+            email: input.email,
             phoneNumber: input.phone,
             bookingDate: input.date,
             numberOfPeople: totalPeople,
@@ -365,7 +365,7 @@ export const tripBookingRouter = createTRPCRouter({
 
       await sendEmail({
         email: emailHtml,
-        to: user.emailAddresses[0]!.emailAddress,
+        to: input.email,
         subject: tEmail("title"), // например, "📩 Новая бронь"
       });
 
@@ -383,7 +383,7 @@ export const tripBookingRouter = createTRPCRouter({
     .input(
       tripBookingFormSchema.extend({
         tripId: z.number({ required_error: "Trip is required" }),
-        email: z.string().email({ message: "Email is required" }),
+        email: tripBookingFormSchema.shape.email,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -715,7 +715,7 @@ export const tripBookingRouter = createTRPCRouter({
           translations={t}
           bookingData={{
             fullName: "",
-            email: "",
+            email: notificationBooking?.userEmail ?? "",
             phoneNumber: "",
             bookingDate: "",
             numberOfPeople: 0,
@@ -815,7 +815,7 @@ export const tripBookingRouter = createTRPCRouter({
           translations={t}
           bookingData={{
             fullName: "",
-            email: "",
+            email: notificationBooking?.userEmail ?? "",
             phoneNumber: "",
             bookingDate: "",
             numberOfPeople: 0,
@@ -909,7 +909,7 @@ export const tripBookingRouter = createTRPCRouter({
           translations={t}
           bookingData={{
             fullName: "",
-            email: "",
+            email: notificationBooking?.userEmail ?? "",
             phoneNumber: "",
             bookingDate: "",
             numberOfPeople: 0,
