@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link, usePathname } from "@/i18n/routing";
 import { privateToursEnabled, privateTourLabels } from "@/lib/private-tours";
+import { WHATSAPP_HREF } from "@/lib/contact";
 import {
   COUNTRY_QUICK_LINKS,
   countryForPath,
@@ -95,10 +96,7 @@ export default function Footer() {
     },
     {
       icon: <MessageCircle className="h-5 w-5" />,
-      link:
-        locale === "en" || locale === "de"
-          ? "https://wa.me/905352699881"
-          : "https://wa.me/79645056936",
+      link: WHATSAPP_HREF,
       name: "WhatsApp",
     },
     {

@@ -4,6 +4,7 @@ import { pickupCurrency, pickupFee, pickupLabels, type PickupOption } from "@/li
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
+import { WHATSAPP_HREF } from "@/lib/contact";
 import { partyPrice, privateTourLabels, privateToursEnabled, quoteLabel } from "@/lib/private-tours";
 import { packageTotal, quoteTickets, type GroupPackage, ticketPlanForLocale, type TicketPlan, type TicketPricing, type TicketSelection } from "@/lib/ticket-pricing";
 import { Card, CardContent } from "@/components/ui/card";
@@ -241,11 +242,7 @@ const BookingForm = ({
             channel="whatsapp"
             ctaLocation="booking_form"
             tripId={tripId}
-            href={
-              locale === "en" || locale === "de"
-                ? "https://wa.me/905352699881"
-                : "https://wa.me/79645056936"
-            }
+            href={WHATSAPP_HREF}
             className="flex w-full transform items-center justify-center gap-3 rounded-full bg-green-500 px-6 py-4 font-medium text-white shadow-md transition-all duration-200 hover:scale-105 hover:bg-green-600 hover:shadow-lg"
           >
             <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">

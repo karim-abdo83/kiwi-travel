@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
+import { WHATSAPP_HREF } from "@/lib/contact";
 import {
   Drawer,
   DrawerContent,
@@ -176,11 +177,7 @@ export const DrawerButton = ({ groups, showPrivateTours }: {
             <TrackedContactLink
               channel="whatsapp"
               ctaLocation="drawer"
-              href={
-                locale === "en" || locale === "de"
-                  ? "https://wa.me/905352699881"
-                  : "https://wa.me/79645056936"
-              }
+              href={WHATSAPP_HREF}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted hover:text-primary"

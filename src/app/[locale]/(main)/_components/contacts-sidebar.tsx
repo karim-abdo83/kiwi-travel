@@ -1,13 +1,10 @@
 import React from "react";
 import { TrackedContactLink } from "@/components/tracked-contact-link";
+import { WHATSAPP_HREF } from "@/lib/contact";
 import { getLocale } from "next-intl/server";
 
 const ContactsSidebar = async () => {
   const locale = await getLocale();
-  const whatsappUrl =
-    locale === "en" || locale === "de"
-      ? "https://wa.me/905352699881"
-      : "https://wa.me/79645056936";
   const telegramUrl =
     locale === "en" || locale === "de"
       ? "https://t.me/karimtouren"
@@ -21,7 +18,7 @@ const ContactsSidebar = async () => {
         <TrackedContactLink
           channel="whatsapp"
           ctaLocation="sidebar"
-          href={whatsappUrl}
+          href={WHATSAPP_HREF}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
