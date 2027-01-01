@@ -2,6 +2,7 @@
 
 import { pricingLabels } from "@/lib/dynamic-pricing-labels";
 import { AdvertisedTicketPrice } from "@/components/trip-card-price";
+import { DynamicTripPricePanel } from "@/components/dynamic-trip-price-panel";
 import { DynamicBookingCalculator, DynamicQuoteSummary } from "@/components/dynamic-booking-calculator";
 import { quoteDynamic, type CustomerDynamicPricing, type DynamicAdvertisedPrice, type DynamicSelection } from "@/lib/dynamic-pricing";
 import { pickupCurrency, pickupFee, pickupLabels, type PickupOption } from "@/lib/pickup-pricing";
@@ -143,7 +144,16 @@ const BookingForm = ({
         {(dynamic || !quoteOnly && (groupStartingPrice || !ticketPlan)) && <div className="px-6 pb-4 pt-6">
           <div className="space-y-2">
             {dynamic ? (
-              advertised ? <AdvertisedTicketPrice price={advertised} locale={locale} /> : <span className="font-semibold">{quoteLabel(locale)}</span>
+              dynamicPricing && dynamicPricing.plan.tickets.length > 0 ? (
+                <DynamicTripPricePanel
+                  plan={dynamicPricing.plan}
+                  locale={dynamicPricing.locale}
+                />
+              ) : advertised ? (
+                <AdvertisedTicketPrice price={advertised} locale={locale} />
+              ) : (
+                <span className="font-semibold">{quoteLabel(locale)}</span>
+              )
             ) : <div className="space-y-3">
               {!groupStartingPrice && <div className="text-lg text-gray-500">{t("priceFrom")}</div>}
               {groupStartingPrice ? (

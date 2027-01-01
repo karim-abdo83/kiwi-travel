@@ -18,6 +18,8 @@ import {
   pricingLabels,
 } from "./dynamic-pricing-labels";
 import { DynamicBookingCalculator } from "@/components/dynamic-booking-calculator";
+import { DynamicTripPricePanel } from "@/components/dynamic-trip-price-panel";
+import { TripCardPrice } from "@/components/trip-card-price";
 import { TAWK_CTA_LABELS } from "@/components/tawk-live-chat";
 import {
   conflictingBaseTickets,
@@ -546,4 +548,143 @@ test("Final refinements · Tasks 1, 2, and 3 preserve approved copy, drawer emai
   );
   assert.match(privatePageSource, /data-private-tours-page/);
   assert.match(privatePageSource, /pt-24/);
+});
+
+test("Dynamic Pricing V2 · Public trip details price panel displays all active tickets, discounts, free items, custom units, and optional extras", () => {
+  (globalThis as unknown as { React: typeof React }).React = React;
+
+  // 1. Standard multi-ticket config: Adult (discounted), Child, Infant with seat, Free Infant
+  const enGroupHtml = renderToStaticMarkup(
+    <DynamicTripPricePanel plan={scenarios.group.config.enDe} locale="en" />,
+  );
+  assert.match(enGroupHtml, /Adult/);
+  assert.match(enGroupHtml, /12\+ years/);
+  assert.match(enGroupHtml, /€82/);
+  assert.match(enGroupHtml, /€65/);
+  assert.match(enGroupHtml, /-21%/);
+  assert.match(enGroupHtml, /Child/);
+  assert.match(enGroupHtml, /4–11 years/);
+  assert.match(enGroupHtml, /€36/);
+  assert.match(enGroupHtml, /Infant with seat/);
+  assert.match(enGroupHtml, /up to 3 years/);
+  assert.match(enGroupHtml, /€17/);
+  assert.match(enGroupHtml, /Infant without seat/);
+  assert.match(enGroupHtml, />Free</);
+  assert.match(enGroupHtml, /per person/);
+  assert.doesNotMatch(enGroupHtml, /data-dynamic-price-supplements/);
+
+  // Verify Dashboard ticket ordering is preserved (Adult -> Child -> Infant with seat -> Infant without seat)
+  assert.ok(
+    enGroupHtml.indexOf("Adult") < enGroupHtml.indexOf("Child") &&
+      enGroupHtml.indexOf("Child") < enGroupHtml.indexOf("Infant with seat") &&
+      enGroupHtml.indexOf("Infant with seat") <
+        enGroupHtml.indexOf("Infant without seat"),
+  );
+
+  // RU uses USD and Russian labels/Free
+  const ruGroupHtml = renderToStaticMarkup(
+    <DynamicTripPricePanel plan={scenarios.group.config.ru} locale="ru" />,
+  );
+  assert.match(ruGroupHtml, /Взрослый/);
+  assert.match(ruGroupHtml, /\$90/);
+  assert.match(ruGroupHtml, /\$70/);
+  assert.match(ruGroupHtml, /-22%/);
+  assert.match(ruGroupHtml, /Ребёнок/);
+  assert.match(ruGroupHtml, /4–11 лет/);
+  assert.match(ruGroupHtml, /\$40/);
+  assert.match(ruGroupHtml, />Бесплатно</);
+  assert.match(ruGroupHtml, /за человека/);
+
+  // DE uses EUR and German labels/Free
+  const deGroupHtml = renderToStaticMarkup(
+    <DynamicTripPricePanel plan={scenarios.group.config.enDe} locale="de" />,
+  );
+  assert.match(deGroupHtml, /Erwachsene/);
+  assert.match(deGroupHtml, /Kind/);
+  assert.match(deGroupHtml, /4–11 Jahre/);
+  assert.match(deGroupHtml, />Kostenlos</);
+  assert.match(deGroupHtml, /pro Person/);
+
+  // 2. Per-unit vehicle tickets & per-group package tickets
+  const vehicleHtml = renderToStaticMarkup(
+    <DynamicTripPricePanel plan={scenarios.vehicles.config.enDe} locale="en" />,
+  );
+  assert.match(vehicleHtml, /Quad bike/);
+  assert.match(vehicleHtml, /Buggy/);
+  assert.match(vehicleHtml, /per unit/);
+  assert.match(vehicleHtml, /Up to 2 travelers per unit/);
+  assert.match(vehicleHtml, /Up to 4 travelers per unit/);
+  assert.match(vehicleHtml, /€23/);
+  assert.match(vehicleHtml, /€42/);
+
+  const packageHtml = renderToStaticMarkup(
+    <DynamicTripPricePanel plan={scenarios.package.config.enDe} locale="en" />,
+  );
+  assert.match(packageHtml, /Private group/);
+  assert.match(packageHtml, /per group/);
+  assert.match(packageHtml, /Included: 2/);
+  assert.match(packageHtml, /Each additional traveler: €42/);
+  assert.match(packageHtml, /€188/);
+
+  // 3. Optional supplements separated clearly from base admission tickets
+  const yachtEnHtml = renderToStaticMarkup(
+    <DynamicTripPricePanel plan={scenarios.yacht.config.enDe} locale="en" />,
+  );
+  assert.match(yachtEnHtml, /Yacht trip/);
+  assert.match(yachtEnHtml, /data-dynamic-price-supplements/);
+  assert.match(yachtEnHtml, /Optional extras/);
+  assert.match(yachtEnHtml, /One dive/);
+  assert.match(yachtEnHtml, /Two dives/);
+  assert.match(yachtEnHtml, /per traveler/);
+  assert.ok(
+    yachtEnHtml.indexOf("Yacht trip") < yachtEnHtml.indexOf("Optional extras") &&
+      yachtEnHtml.indexOf("Optional extras") < yachtEnHtml.indexOf("One dive"),
+  );
+
+  // 4. Custom non-standard ticket names work without hardcoding Adult/Child/Infant
+  const customPlan = {
+    mode: "combine" as const,
+    advertisedId: "e1829a8a-d9d0-420a-8000-000000000091",
+    tickets: [
+      {
+        id: "e1829a8a-d9d0-420a-8000-000000000091",
+        labels: { en: "VIP Deck Pass", de: "VIP-Deck-Pass" },
+        method: "person" as const,
+        price: 120,
+        original: 150,
+      },
+      {
+        id: "e1829a8a-d9d0-420a-8000-000000000092",
+        labels: { en: "Junior Diver", de: "Junior-Taucher" },
+        method: "person" as const,
+        category: "child" as const,
+        restricted: true,
+        minAge: 8,
+        maxAge: 14,
+        price: 60,
+      },
+    ],
+  };
+  const customHtml = renderToStaticMarkup(
+    <DynamicTripPricePanel plan={customPlan} locale="en" />,
+  );
+  assert.match(customHtml, /VIP Deck Pass/);
+  assert.match(customHtml, /€150/);
+  assert.match(customHtml, /€120/);
+  assert.match(customHtml, /-20%/);
+  assert.match(customHtml, /Junior Diver/);
+  assert.match(customHtml, /8–14 years/);
+  assert.match(customHtml, /€60/);
+
+  // 5. Tour cards remain unchanged and display ONLY the starred advertised price
+  const activeV2Trip = {
+    ...legacy,
+    ...activatePricing(scenarios.group.config),
+  };
+  const cardHtml = renderToStaticMarkup(
+    <TripCardPrice trip={activeV2Trip} locale="en" />,
+  );
+  assert.match(cardHtml, /From €65/);
+  assert.doesNotMatch(cardHtml, /€36/);
+  assert.doesNotMatch(cardHtml, /Infant/);
 });
