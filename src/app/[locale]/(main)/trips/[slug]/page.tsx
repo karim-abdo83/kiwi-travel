@@ -322,7 +322,7 @@ export default async function TripDetailsPage({
           __html: JSON.stringify(breadcrumbSchema).replace(/</g, "\\u003c"),
         }}
       />
-      <main className="container mx-auto mt-14 space-y-8 px-4 py-8 md:px-6 lg:px-6">
+      <main className="container mx-auto mt-14 space-y-8 py-8 pl-4 pr-12 md:pl-6 md:pr-16 2xl:px-6">
         {locale === "de" && !trip.titleDe?.trim() && (
           <p className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
             Dieser Ausflug ist noch nicht auf Deutsch verfügbar. Die Inhalte

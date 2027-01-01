@@ -9,7 +9,7 @@ const INSTAGRAM_HREF =
   "https://www.instagram.com/kiwitraveleg?igsh=MXJzZjFwY2Fzc2E2Zw==";
 
 const socialButtonClass =
-  "flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11";
+  "flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-md transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11";
 
 const ContactsSidebar = async () => {
   const locale = await getLocale();
@@ -22,7 +22,7 @@ const ContactsSidebar = async () => {
     <aside
       aria-label="Quick contact and booking shortcuts"
       data-contacts-sidebar
-      className="fixed right-2 top-[45%] z-30 flex -translate-y-1/2 flex-col items-end gap-2 sm:right-3.5"
+      className="fixed right-1.5 top-[45%] z-30 flex -translate-y-1/2 flex-col items-end gap-2 sm:right-2"
     >
       <ul className="flex flex-col items-end gap-2">
         <li>

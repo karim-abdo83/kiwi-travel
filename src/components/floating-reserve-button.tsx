@@ -33,7 +33,7 @@ export function FloatingReserveButton({ locale }: { locale: string }) {
       onClick={() => {
         openRegisteredBookingModal();
       }}
-      className="flex w-10 flex-col items-center justify-center gap-2 rounded-xl bg-[#EA8C14] px-1 py-3 text-black shadow-md transition-colors hover:bg-[#D97D0C] active:bg-[#C97208] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-11 sm:py-3.5"
+      className="flex w-9 flex-col items-center justify-center gap-2 rounded-xl bg-[#EA8C14] px-1 py-2.5 text-black shadow-md transition-colors hover:bg-[#D97D0C] active:bg-[#C97208] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-11 sm:py-3.5"
     >
       <span
         className={`select-none whitespace-nowrap font-bold leading-none tracking-[0.01em] text-black ${
