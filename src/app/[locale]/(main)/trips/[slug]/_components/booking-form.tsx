@@ -62,7 +62,8 @@ import {
   Star,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { registerBookingModalOpener } from "@/lib/floating-booking-bridge";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { useLocale } from "next-intl";
@@ -372,6 +373,7 @@ const BookingSubmitDialog = ({
   const pricingText = pricingLabels(locale);
 
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [pickupId, setPickupId] = useState(availablePickupAreas[0]?.destinationId);
   const [ticketSelection, setTicketSelection] = useState<TicketSelection>({});
@@ -537,18 +539,34 @@ const BookingSubmitDialog = ({
 
   console.log("isPending", form?.formState?.errors);
 
+  const handleDialogOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (isPending) return;
+
+      setOpen(nextOpen);
+      if (nextOpen) trackBookingStart();
+    },
+    [isPending],
+  );
+
+  useEffect(() => {
+    return registerBookingModalOpener(() => {
+      if (!triggerRef.current || triggerRef.current.offsetParent === null) {
+        return false;
+      }
+      handleDialogOpenChange(true);
+      return true;
+    });
+  }, [handleDialogOpenChange]);
+
   return (
     <Dialog
       open={open}
-      onOpenChange={(open) => {
-        if (isPending) return;
-
-        setOpen(open);
-        if (open) trackBookingStart();
-      }}
+      onOpenChange={handleDialogOpenChange}
     >
       <DialogTrigger asChild>
         <Button
+          ref={triggerRef}
           type="button"
           id={`book-trip-open-dialog-id-${tripId}`}
           className="w-full rounded-full py-6"
