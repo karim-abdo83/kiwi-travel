@@ -11,15 +11,19 @@ import {
   automaticTicket,
   currencyForLocale,
   minimumParty,
-  needsAge,
+  supplementCompatibleWithBase,
   ticketCapacity,
+  validTicketAge,
   type DynamicSelection,
   type MarketPricing,
   type PricingLocale,
   type PricingTicket,
   type quoteDynamic,
 } from "@/lib/dynamic-pricing";
-import { pricingLabels } from "@/lib/dynamic-pricing-labels";
+import {
+  formatTicketAgeRange,
+  pricingLabels,
+} from "@/lib/dynamic-pricing-labels";
 
 const selectClass = "w-full rounded-md border bg-background p-2 text-sm";
 type Line = DynamicSelection["lines"][number];
@@ -190,10 +194,22 @@ export function DynamicBookingCalculator({
             : 100,
         );
         const minPeople = minimumParty(ticket, quantity);
+        const ageRange = formatTicketAgeRange(
+          ticket.minAge,
+          ticket.maxAge,
+          locale,
+        );
         return (
           <div key={ticket.id} className="space-y-2 rounded-lg border p-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-              <span className="font-semibold">{ticket.labels[locale]}</span>
+              <span className="font-semibold">
+                {ticket.labels[locale]}
+                {ageRange && (
+                  <span className="ml-1 font-normal text-muted-foreground">
+                    ({ageRange})
+                  </span>
+                )}
+              </span>
               <span>
                 {ticket.price
                   ? `${money.format(ticket.price)} / ${t[ticket.method]}`
@@ -302,42 +318,6 @@ export function DynamicBookingCalculator({
                 />
               </label>
             )}
-            {line && needsAge(ticket) && (
-              <fieldset className="grid grid-cols-2 gap-2">
-                <legend className="mb-1 text-sm">
-                  {t.age} · {ticket.minAge ?? 0}–{ticket.maxAge ?? 120}{" "}
-                  {t.years}
-                </legend>
-                {Array.from({ length: people }, (_, index) => {
-                  const updateAge = (age: number) => {
-                    const ages = Array.from(
-                      { length: people },
-                      (_, i) => line.ages?.[i] ?? -1,
-                    );
-                    ages[index] = age;
-                    changeBase(ticket.id, { ...line, ages });
-                  };
-                  return (
-                    <label key={index} className="grid gap-1 text-xs">
-                      {t.age} · {ticket.labels[locale]} {index + 1}
-                      <PricingNumberInput
-                        min={0}
-                        max={120}
-                        enforceRange
-                        value={
-                          (line.ages?.[index] ?? -1) < 0
-                            ? undefined
-                            : line.ages?.[index]
-                        }
-                        deferCommit={() => true}
-                        onValueChange={updateAge}
-                        onClear={() => updateAge(-1)}
-                      />
-                    </label>
-                  );
-                })}
-              </fieldset>
-            )}
           </div>
         );
       })}
@@ -364,14 +344,14 @@ export function DynamicBookingCalculator({
         </p>
       )}
       {travelers.map(({ ticketId, key, age }, guest) => {
+        const baseTicket = baseById.get(ticketId);
         const options = plan.tickets.filter(
           (ticket) =>
             ticket.method === "supplement" &&
             ticket.requiredBase === ticketId &&
-            (!needsAge(ticket) ||
-              (age !== undefined &&
-                age >= (ticket.minAge ?? 0) &&
-                age <= (ticket.maxAge ?? 120))),
+            (age !== undefined
+              ? validTicketAge(ticket, age)
+              : !baseTicket || supplementCompatibleWithBase(ticket, baseTicket)),
         );
         if (!options.length) return null;
         return (

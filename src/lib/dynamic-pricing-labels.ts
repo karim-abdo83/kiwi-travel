@@ -13,8 +13,7 @@ const labels = {
     choose: "Choose a program",
     total: "Total",
     subtotal: "Ticket subtotal",
-    invalid:
-      "Select tickets and enter traveler details within the listed limits.",
+    invalid: "Select tickets within the listed limits.",
     age: "Age",
     years: "years",
     guest: "Traveler",
@@ -54,8 +53,7 @@ const labels = {
     choose: "Выберите программу",
     total: "Итого",
     subtotal: "Стоимость билетов",
-    invalid:
-      "Выберите билеты и укажите данные участников с учётом ограничений.",
+    invalid: "Выберите билеты с учётом указанных ограничений.",
     age: "Возраст",
     years: "лет",
     guest: "Участник",
@@ -95,8 +93,7 @@ const labels = {
     choose: "Programm wählen",
     total: "Gesamt",
     subtotal: "Zwischensumme",
-    invalid:
-      "Wählen Sie Tickets und geben Sie die Teilnehmerdaten innerhalb der angegebenen Grenzen ein.",
+    invalid: "Wählen Sie Tickets innerhalb der angegebenen Grenzen.",
     age: "Alter",
     years: "Jahre",
     guest: "Teilnehmer",
@@ -128,6 +125,33 @@ const labels = {
 
 export function pricingLabels(locale: string) {
   return labels[locale as PricingLocale] ?? labels.en;
+}
+
+export function formatTicketAgeRange(
+  minAge: number | undefined,
+  maxAge: number | undefined,
+  locale: string,
+): string | null {
+  if (minAge === undefined && maxAge === undefined) return null;
+  if (locale === "ru") {
+    if (minAge !== undefined && maxAge !== undefined) {
+      return `${minAge}–${maxAge} лет`;
+    }
+    if (minAge !== undefined) return `от ${minAge} лет`;
+    return `до ${maxAge} лет`;
+  }
+  if (locale === "de") {
+    if (minAge !== undefined && maxAge !== undefined) {
+      return `${minAge}–${maxAge} Jahre`;
+    }
+    if (minAge !== undefined) return `ab ${minAge} Jahren`;
+    return `bis ${maxAge} Jahre`;
+  }
+  if (minAge !== undefined && maxAge !== undefined) {
+    return `${minAge}–${maxAge} years`;
+  }
+  if (minAge !== undefined) return `${minAge}+ years`;
+  return `up to ${maxAge} years`;
 }
 
 export function advertisedDetails(

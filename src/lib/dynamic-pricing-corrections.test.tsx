@@ -8,9 +8,17 @@ import {
   activationIssues,
   advertisedTicket,
   quoteDynamic,
+  supportsAgeLimits,
+  ticketCategory,
   type DynamicSelection,
 } from "./dynamic-pricing";
-import { advertisedDetails, pricingLabels } from "./dynamic-pricing-labels";
+import {
+  advertisedDetails,
+  formatTicketAgeRange,
+  pricingLabels,
+} from "./dynamic-pricing-labels";
+import { DynamicBookingCalculator } from "@/components/dynamic-booking-calculator";
+import { TAWK_CTA_LABELS } from "@/components/tawk-live-chat";
 import {
   conflictingBaseTickets,
   reconcileBookingSelection,
@@ -381,4 +389,161 @@ test("L3 · calculator names the incompatible options and keeps German nouns cap
   assert.equal(pricingLabels("de").travelers, "Teilnehmer");
   assert.equal(pricingLabels("de").room, "Zimmernummer / besondere Wünsche");
   assert.equal(pricingLabels("ru").fullName, "Введите имя и фамилию");
+});
+
+test("Final refinements · Task 4 simplifies age settings, booking form, and voucher without breaking safeguards", () => {
+  const plan = structuredClone(scenarios.group.config.enDe);
+  const [adult, child, , infant] = plan.tickets;
+
+  // Categories do not rely on translated ticket names: renaming to custom labels preserves behavior.
+  const customGeneral = {
+    ...adult!,
+    labels: { en: "Child-sounding custom name", de: "Kind-Name" },
+    category: "general" as const,
+    minAge: undefined,
+    maxAge: undefined,
+  };
+  const customChild = {
+    ...child!,
+    labels: { en: "Junior explorer", de: "Nachwuchs" },
+    category: "child" as const,
+    minAge: 6,
+    maxAge: 11,
+  };
+  const customInfant = {
+    ...infant!,
+    labels: { en: "Tiny passenger", de: "Baby" },
+    category: "infant" as const,
+    minAge: 0,
+    maxAge: 5,
+  };
+
+  assert.equal(ticketCategory(customGeneral), "general");
+  assert.equal(supportsAgeLimits(customGeneral), false);
+  assert.equal(ticketCategory(customChild), "child");
+  assert.equal(supportsAgeLimits(customChild), true);
+  assert.equal(ticketCategory(customInfant), "infant");
+  assert.equal(supportsAgeLimits(customInfant), true);
+
+  // Backward compatibility for saved tickets without explicit category
+  assert.equal(ticketCategory(adult!), "general");
+  assert.equal(supportsAgeLimits(adult!), false);
+  assert.equal(ticketCategory(child!), "child");
+  assert.equal(supportsAgeLimits(child!), true);
+  assert.equal(ticketCategory(infant!), "infant");
+  assert.equal(supportsAgeLimits(infant!), true);
+
+  assert.equal(formatTicketAgeRange(6, 11, "en"), "6–11 years");
+  assert.equal(formatTicketAgeRange(6, 11, "ru"), "6–11 лет");
+  assert.equal(formatTicketAgeRange(6, 11, "de"), "6–11 Jahre");
+  assert.equal(formatTicketAgeRange(0, 5, "en"), "0–5 years");
+  assert.equal(formatTicketAgeRange(undefined, 3, "en"), "up to 3 years");
+
+  const simplifiedPlan = {
+    ...plan,
+    tickets: [customGeneral, customChild, customInfant],
+    advertisedId: customGeneral.id,
+  };
+  const selection: DynamicSelection = {
+    lines: [
+      { ticketId: customGeneral.id, quantity: 2 },
+      { ticketId: customChild.id, quantity: 2 },
+      { ticketId: customInfant.id, quantity: 1 },
+    ],
+  };
+
+  // Customer calculator shows configured age ranges and does NOT render per-child age inputs.
+  (globalThis as unknown as { React: typeof React }).React = React;
+  const calculatorHtml = renderToStaticMarkup(
+    <DynamicBookingCalculator
+      plan={simplifiedPlan}
+      locale="en"
+      value={selection}
+      onChange={() => {}}
+    />,
+  );
+  assert.match(calculatorHtml, /6–11 years/);
+  assert.match(calculatorHtml, /0–5 years/);
+  assert.doesNotMatch(calculatorHtml, /Age · Junior explorer 1/);
+  assert.doesNotMatch(calculatorHtml, /Age · Tiny passenger 1/);
+
+  // Quote, voucher, and dashboard summary remain consistent with simplified ticket selection.
+  const quote = quoteDynamic(simplifiedPlan, selection, "en")!;
+  assert.ok(quote);
+  assert.deepEqual(
+    [quote.totalPriceInCents, quote.people, quote.seats],
+    [20200, 5, 4],
+  );
+  // Child-only and infant-only restricted bookings stay rejected.
+  assert.equal(
+    quoteDynamic(
+      simplifiedPlan,
+      { lines: [{ ticketId: customChild.id, quantity: 2 }] },
+      "en",
+    ),
+    null,
+  );
+  assert.equal(
+    quoteDynamic(
+      simplifiedPlan,
+      { lines: [{ ticketId: customInfant.id, quantity: 1 }] },
+      "en",
+    ),
+    null,
+  );
+
+  const voucherHtml = renderToStaticMarkup(
+    <BookingEmail
+      bookingId={77}
+      bookingLink="https://karimtor.com/bookings/77"
+      translations={(key) => key}
+      bookingData={{
+        fullName: "Jane Doe",
+        email: "jane@example.com",
+        phoneNumber: "+201000000000",
+        bookingDate: "2027-02-10",
+        tripTitle: "Simplified V2 Tour",
+        numberOfPeople: quote.people,
+        adultsCount: quote.people,
+        childrenCount: 0,
+        infantsCount: 0,
+        totalAmount: quote.totalPriceInCents / 100,
+        currency: quote.currency,
+        tickets: quote,
+      }}
+    />,
+  );
+  assert.match(voucherHtml, /2 × Child-sounding custom name \(65\.00 EUR\)/);
+  assert.match(voucherHtml, /2 × Junior explorer \(36\.00 EUR\)/);
+  assert.match(voucherHtml, /1 × Tiny passenger/);
+  assert.match(voucherHtml, /€202\.00/);
+});
+
+test("Final refinements · Tasks 1, 2, and 3 preserve approved copy, drawer email, and layout markers", () => {
+  assert.deepEqual(TAWK_CTA_LABELS, {
+    en: "Chat now",
+    ru: "Напишите нам",
+    de: "Jetzt chatten",
+    tr: "Sohbet başlat",
+  });
+
+  const drawerSource = readFileSync(
+    new URL("../app/[locale]/(main)/_components/drawer-button.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(drawerSource, /href="mailto:info@karimtor\.com"/);
+  assert.doesNotMatch(drawerSource, /79645056936/);
+
+  const footerSource = readFileSync(
+    new URL("../app/[locale]/(main)/_components/footer.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(footerSource, /\+79645056936/);
+
+  const privatePageSource = readFileSync(
+    new URL("../app/[locale]/(main)/private-tours/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(privatePageSource, /data-private-tours-page/);
+  assert.match(privatePageSource, /pt-24/);
 });

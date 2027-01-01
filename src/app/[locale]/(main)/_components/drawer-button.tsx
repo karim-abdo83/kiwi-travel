@@ -30,9 +30,9 @@ import {
 } from "@clerk/nextjs";
 import {
   LogOut,
+  Mail,
   Menu,
   MessageCircle,
-  Phone,
   Send,
   User,
   X,
@@ -201,11 +201,11 @@ export const DrawerButton = ({ groups, showPrivateTours }: {
               Telegram
             </TrackedContactLink>
             <a
-              href="tel:+79645056936"
+              href="mailto:info@karimtor.com"
               className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted hover:text-primary"
             >
-              <Phone className="h-4 w-4 text-primary" />
-              +79645056936
+              <Mail className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              info@karimtor.com
             </a>
           </section>
 

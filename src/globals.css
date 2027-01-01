@@ -189,3 +189,16 @@ body:has([data-public-content-protection]) .yarl__slide_image {
 @media (min-width: 1280px) {
   .public-tour-carousel { grid-auto-columns: 25%; }
 }
+
+/* Keep the footer anchored to the bottom on short Private & VIP Tours pages. */
+body:has([data-private-tours-page]) {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+body:has([data-private-tours-page]) [data-private-tours-page] {
+  flex: 1 0 auto;
+  width: 100%;
+}

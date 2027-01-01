@@ -127,7 +127,15 @@ export const BookingEmail = ({
                   <tr><td style={tdLeft}>{pricing.seats}</td><td style={tdRight}>{tickets.seats}</td></tr>
                   {tickets.items.map((item) => (
                     <tr key={item.id}>
-                      <td style={tdLeft}>{item.quantity} × {item.label}{item.guests && ` · ${pricing.guest} ${item.guests.join(", ")}`}</td>
+                      <td style={tdLeft}>
+                        {item.quantity} × {item.label}
+                        {item.quantity > 1 &&
+                          item.unitPriceInCents > 0 &&
+                          item.unitPriceInCents * item.quantity ===
+                            item.subtotalInCents &&
+                          ` (${(item.unitPriceInCents / 100).toFixed(2)} ${tickets.currency})`}
+                        {item.guests && ` · ${pricing.guest} ${item.guests.join(", ")}`}
+                      </td>
                       <td style={tdRight}>{(item.subtotalInCents / 100).toFixed(2)} {tickets.currency}</td>
                     </tr>
                   ))}

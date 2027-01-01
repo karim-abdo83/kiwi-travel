@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 const PROPERTY_ID = "6b329f14f20dce43c3271f28";
 const SCRIPT_ID = "karim-tour-tawk";
@@ -17,6 +17,13 @@ const WIDGETS = {
 
 type Locale = keyof typeof WIDGETS;
 type WidgetId = (typeof WIDGETS)[Locale];
+
+export const TAWK_CTA_LABELS: Record<Locale, string> = {
+  en: "Chat now",
+  ru: "Напишите нам",
+  de: "Jetzt chatten",
+  tr: "Sohbet başlat",
+};
 
 const VALID_WIDGET_IDS = new Set<string>(Object.values(WIDGETS));
 
@@ -35,7 +42,9 @@ interface TawkSingletonState {
   chatMaximized: boolean;
   chatOngoing: boolean;
   hiddenByDashboard: boolean;
+  widgetHidden: boolean;
   sequence: number;
+  listeners: Set<() => void>;
 }
 
 declare global {
@@ -85,6 +94,10 @@ function writeStoredActiveChatWidget(widgetId: WidgetId | null) {
   }
 }
 
+function notifyListeners(state: TawkSingletonState) {
+  state.listeners.forEach((listener) => listener());
+}
+
 function getState(
   locale: Locale,
   widgetId: WidgetId,
@@ -107,7 +120,9 @@ function getState(
       chatMaximized: false,
       chatOngoing: false,
       hiddenByDashboard: false,
+      widgetHidden: false,
       sequence: 0,
+      listeners: new Set(),
     };
   }
   return window.__karimTawkState;
@@ -153,6 +168,12 @@ function isChatBusy(state: TawkSingletonState, api: Record<string, any>) {
   return ongoing || maximized || state.chatOngoing || state.chatMaximized;
 }
 
+function syncWidgetHiddenState(state: TawkSingletonState, api: Record<string, any>) {
+  if (typeof api.isWidgetHidden === "function") {
+    state.widgetHidden = Boolean(api.isWidgetHidden());
+  }
+}
+
 function configureTawkApi(state: TawkSingletonState, includeCustomStyle: boolean) {
   const api = (window.Tawk_API = window.Tawk_API || {});
   if (includeCustomStyle) {
@@ -162,34 +183,43 @@ function configureTawkApi(state: TawkSingletonState, includeCustomStyle: boolean
         desktop: {
           position: "br",
           xOffset: 20,
-          yOffset: 20,
+          yOffset: 42,
         },
         mobile: {
           position: "br",
           xOffset: 16,
-          yOffset: 16,
+          yOffset: 38,
         },
       },
     };
   }
   api.onChatMaximized = () => {
     state.chatMaximized = true;
+    notifyListeners(state);
     track("live_chat_open", state.latestLocale);
   };
   api.onChatMinimized = () => {
     state.chatMaximized = false;
+    syncWidgetHiddenState(state, api);
+    notifyListeners(state);
     syncWidget(state);
+  };
+  api.onChatHidden = () => {
+    state.widgetHidden = true;
+    notifyListeners(state);
   };
   api.onChatStarted = () => {
     state.chatOngoing = true;
     if (state.activeWidgetId) {
       writeStoredActiveChatWidget(state.activeWidgetId);
     }
+    notifyListeners(state);
     track("live_chat_started", state.latestLocale);
   };
   api.onChatEnded = () => {
     state.chatOngoing = false;
     writeStoredActiveChatWidget(null);
+    notifyListeners(state);
     syncWidget(state);
   };
   api.onOfflineSubmit = () => {
@@ -210,6 +240,8 @@ function configureTawkApi(state: TawkSingletonState, includeCustomStyle: boolean
     if (typeof api.isChatMaximized === "function") {
       state.chatMaximized = Boolean(api.isChatMaximized());
     }
+    syncWidgetHiddenState(state, api);
+    notifyListeners(state);
     syncWidget(state);
   };
   state.callbacksAttached = true;
@@ -224,7 +256,9 @@ function revealForPreviewIfNeeded(state: TawkSingletonState, api: Record<string,
     state.previewRevealedForWidget !== state.activeWidgetId
   ) {
     state.previewRevealedForWidget = state.activeWidgetId;
+    state.widgetHidden = false;
     api.showWidget?.();
+    notifyListeners(state);
   }
 }
 
@@ -236,13 +270,16 @@ function syncWidget(state: TawkSingletonState) {
     if (!state.hiddenByDashboard) {
       state.hiddenByDashboard = true;
       api.hideWidget?.();
+      notifyListeners(state);
     }
     return;
   }
 
   if (state.hiddenByDashboard) {
     state.hiddenByDashboard = false;
+    state.widgetHidden = false;
     api.showWidget?.();
+    notifyListeners(state);
   }
 
   if (state.activeWidgetId === state.desiredWidgetId) {
@@ -261,6 +298,7 @@ function syncWidget(state: TawkSingletonState) {
   const requestedWidget = state.desiredWidgetId;
   const request = ++state.sequence;
   state.switching = true;
+  notifyListeners(state);
 
   api.switchWidget(
     { propertyId: PROPERTY_ID, widgetId: requestedWidget },
@@ -270,6 +308,7 @@ function syncWidget(state: TawkSingletonState) {
       if (error) {
         // Keep the current working widget visible rather than hiding the launcher permanently.
         revealForPreviewIfNeeded(state, api);
+        notifyListeners(state);
         return;
       }
       state.activeWidgetId = requestedWidget;
@@ -278,8 +317,11 @@ function syncWidget(state: TawkSingletonState) {
       if (state.isDashboard) {
         state.hiddenByDashboard = true;
         api.hideWidget?.();
+        notifyListeners(state);
         return;
       }
+      syncWidgetHiddenState(state, api);
+      notifyListeners(state);
       if (state.desiredWidgetId !== requestedWidget && !isChatBusy(state, api)) {
         syncWidget(state);
       } else {
@@ -325,6 +367,7 @@ function injectTawkScriptOnce(state: TawkSingletonState, widgetId: WidgetId) {
       state.scriptInjected = false;
       state.loaded = false;
       state.switching = false;
+      notifyListeners(state);
       script.remove();
     };
     document.head.appendChild(script);
@@ -348,33 +391,76 @@ export function TawkLiveChat({
   const normalized = (locale in WIDGETS ? locale : "en") as Locale;
   const target = WIDGETS[normalized];
   const dashboard = isDashboardPath(pathname);
+  const [showLabel, setShowLabel] = useState(false);
 
   useEffect(() => {
-    if (!enabled()) return;
+    if (!enabled()) {
+      setShowLabel(false);
+      return;
+    }
     const state = getState(normalized, target, dashboard, previewForceShow);
     state.latestLocale = normalized;
     state.desiredWidgetId = target;
     state.isDashboard = dashboard;
     state.previewForceShow = previewForceShow && !isProductionHost();
 
+    const syncLabelVisibility = () => {
+      setShowLabel(
+        state.loaded &&
+          !state.isDashboard &&
+          !state.hiddenByDashboard &&
+          !state.widgetHidden &&
+          !state.chatMaximized &&
+          !state.switching,
+      );
+    };
+
+    state.listeners.add(syncLabelVisibility);
+
     if (dashboard) {
       if (state.loaded && !state.hiddenByDashboard) {
         state.hiddenByDashboard = true;
         window.Tawk_API?.hideWidget?.();
       }
-      return;
+      syncLabelVisibility();
+      return () => {
+        state.listeners.delete(syncLabelVisibility);
+      };
     }
 
     if (!state.scriptInjected) {
       const bootWidget = readStoredActiveChatWidget() ?? target;
       injectTawkScriptOnce(state, bootWidget);
-      return;
+      syncLabelVisibility();
+      return () => {
+        state.listeners.delete(syncLabelVisibility);
+      };
     }
 
     if (state.loaded) {
       syncWidget(state);
     }
+    syncLabelVisibility();
+    return () => {
+      state.listeners.delete(syncLabelVisibility);
+    };
   }, [dashboard, normalized, previewForceShow, target]);
 
-  return null;
+  if (!showLabel || dashboard) return null;
+
+  const ctaLabel = TAWK_CTA_LABELS[normalized];
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        window.Tawk_API?.maximize?.();
+      }}
+      aria-label={ctaLabel}
+      data-tawk-cta-label
+      className="fixed bottom-2 right-3 z-40 rounded-full border border-slate-200/90 bg-white/95 px-2.5 py-1 text-[11px] font-medium leading-none tracking-tight text-slate-800 shadow-sm backdrop-blur-sm hover:border-orange-300 hover:bg-orange-50/95 hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:bottom-3 sm:right-4"
+    >
+      {ctaLabel}
+    </button>
+  );
 }

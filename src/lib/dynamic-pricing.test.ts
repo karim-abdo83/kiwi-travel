@@ -36,7 +36,7 @@ test("all fixture configurations activate with independent RU and EN/DE markets"
   assert.equal(advertisedTicket(broken.ru, "ru"), null);
 });
 
-test("A · group tickets price and count travelers and seats separately", () => {
+test("A · group tickets price and count travelers and seats separately without mandatory individual ages", () => {
   const { ru } = scenarios.group.config;
   const [adult, child, seated, noSeat] = ru.tickets as [
     PricingTicket,
@@ -45,17 +45,23 @@ test("A · group tickets price and count travelers and seats separately", () => 
     PricingTicket,
   ];
   const lines = [
-    line(adult, 1, { ages: [25] }),
-    line(child, 1, { ages: [5] }),
-    line(seated, 1, { ages: [2] }),
-    line(noSeat, 1, { ages: [0] }),
+    line(adult, 2),
+    line(child, 2),
+    line(seated, 1),
+    line(noSeat, 1),
   ];
   const quote = quoteDynamic(ru, { lines }, "ru");
   assert.deepEqual(
     [quote?.totalPriceInCents, quote?.people, quote?.seats],
-    [13000, 4, 3],
+    [24000, 6, 5],
   );
-  assert.equal(quoteDynamic(ru, { lines: [line(adult, 1)] }, "ru"), null);
+  const singleAdult = quoteDynamic(ru, { lines: [line(adult, 1)] }, "ru");
+  assert.deepEqual(
+    [singleAdult?.totalPriceInCents, singleAdult?.people, singleAdult?.seats],
+    [7000, 1, 1],
+  );
+  assert.equal(quoteDynamic(ru, { lines: [line(child, 2)] }, "ru"), null);
+  assert.equal(quoteDynamic(ru, { lines: [line(noSeat, 1)] }, "ru"), null);
   assert.equal(
     quoteDynamic(ru, { lines: [line(child, 1, { ages: [20] })] }, "ru"),
     null,

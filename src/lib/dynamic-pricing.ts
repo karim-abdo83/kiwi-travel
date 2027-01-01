@@ -3,6 +3,7 @@ import { z } from "zod";
 export const markets = ["ru", "enDe"] as const;
 export const pricingCurrencies = { ru: "USD", enDe: "EUR" } as const;
 export const ticketMethods = ["person", "group", "unit", "supplement"] as const;
+export const ticketCategories = ["general", "child", "infant"] as const;
 export const selectionModes = ["combine", "alternative", "automatic"] as const;
 export const maxBookingCents = 2_147_483_647;
 const count = z.number().int().min(1).max(100);
@@ -25,6 +26,7 @@ const ticketSchema = z.object({
   price: money,
   original: money.optional(),
   method: z.enum(ticketMethods),
+  category: z.enum(ticketCategories).optional(),
   restricted: z.boolean().optional(),
   minParticipants: count.optional(),
   maxParticipants: count.optional(),
@@ -63,6 +65,7 @@ export const dynamicSelectionSchema = z.object({
 
 export type PricingMarket = (typeof markets)[number];
 export type PricingLocale = "ru" | "en" | "de";
+export type TicketCategory = (typeof ticketCategories)[number];
 export type PricingTicket = z.infer<typeof ticketSchema>;
 export type MarketPricing = z.infer<typeof marketSchema>;
 export type DynamicPricing = z.infer<typeof dynamicPricingSchema>;
@@ -128,8 +131,40 @@ export function minimumParty(ticket: PricingTicket, quantity: number) {
   );
 }
 
+export function ticketCategory(ticket: PricingTicket): TicketCategory {
+  if (ticket.method === "supplement") return "general";
+  if (ticket.category) return ticket.category;
+  if (ticket.restricted) {
+    return ticket.seatsPerTraveler === 0 ||
+      (ticket.maxAge !== undefined &&
+        ticket.maxAge <= 3 &&
+        ticket.minAge === undefined)
+      ? "infant"
+      : "child";
+  }
+  return "general";
+}
+
+export function supportsAgeLimits(ticket: PricingTicket) {
+  const category = ticketCategory(ticket);
+  return (
+    ticket.method !== "supplement" &&
+    (category === "child" || category === "infant")
+  );
+}
+
 export function needsAge(ticket: PricingTicket) {
   return ticket.minAge !== undefined || ticket.maxAge !== undefined;
+}
+
+export function supplementCompatibleWithBase(
+  supplement: PricingTicket,
+  base: PricingTicket,
+) {
+  return (
+    Math.max(base.minAge ?? 0, supplement.minAge ?? 0) <=
+    Math.min(base.maxAge ?? 120, supplement.maxAge ?? 120)
+  );
 }
 
 export function automaticTicket(plan: MarketPricing, participants: number) {
@@ -167,11 +202,10 @@ function subtotal(
 }
 
 export function validTicketAge(ticket: PricingTicket, age: number | undefined) {
+  if (age === undefined) return true;
   return (
     !needsAge(ticket) ||
-    (age !== undefined &&
-      age >= (ticket.minAge ?? 0) &&
-      age <= (ticket.maxAge ?? 120))
+    (age >= (ticket.minAge ?? 0) && age <= (ticket.maxAge ?? 120))
   );
 }
 
@@ -300,10 +334,13 @@ export function quoteDynamic(
       return null;
     for (const index of assigned) {
       const guest = guests[index];
+      const guestBase = guest ? tickets.get(guest.ticketId) : undefined;
       if (
         !guest ||
         guest.ticketId !== ticket.requiredBase ||
-        !validTicketAge(ticket, guest.age)
+        (guest.age !== undefined
+          ? !validTicketAge(ticket, guest.age)
+          : guestBase && !supplementCompatibleWithBase(ticket, guestBase))
       )
         return null;
       if (ticket.exclusiveGroup) {
@@ -452,15 +489,7 @@ export function activationIssues(config: DynamicPricing) {
       if (ticket.method === "supplement") {
         if (!base || base.method === "supplement")
           issue("Select a valid required base ticket.");
-        if (base && needsAge(ticket) && !needsAge(base))
-          issue(
-            "Add age limits to the base ticket so traveler ages can be collected.",
-          );
-        if (
-          base &&
-          Math.max(base.minAge ?? 0, ticket.minAge ?? 0) >
-            Math.min(base.maxAge ?? 120, ticket.maxAge ?? 120)
-        ) {
+        if (base && !supplementCompatibleWithBase(ticket, base)) {
           issue("The supplement has no eligible ages on its base ticket.");
         }
       } else {

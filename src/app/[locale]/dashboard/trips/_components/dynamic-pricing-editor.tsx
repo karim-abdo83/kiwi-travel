@@ -14,16 +14,22 @@ import {
   activationIssues,
   advertisedTicket,
   dynamicPricingSchema,
+  needsAge,
   pricingCurrencies,
   quoteDynamic,
   selectionModes,
+  supportsAgeLimits,
+  ticketCategories,
+  ticketCategory,
   ticketMethods,
   type DynamicPricing,
   type DynamicSelection,
   type PricingLocale,
   type PricingMarket,
   type PricingTicket,
+  type TicketCategory,
 } from "@/lib/dynamic-pricing";
+import { formatTicketAgeRange } from "@/lib/dynamic-pricing-labels";
 import { quoteLabel } from "@/lib/private-tours";
 import { api } from "@/trpc/react";
 
@@ -37,6 +43,11 @@ const modes = {
   combine: "Combine multiple tickets",
   alternative: "Select one alternative program",
   automatic: "Automatic by participant count",
+};
+const categories: Record<TicketCategory, string> = {
+  general: "General admission (Adult / Standard)",
+  child: "Child",
+  infant: "Infant",
 };
 const selectClass = "w-full rounded-md border bg-background p-2 text-sm";
 
@@ -104,7 +115,7 @@ export function DynamicPricingEditor({
             ]),
           ),
         }
-      : { id, labels: {}, method: "person", price: 0 };
+      : { id, labels: {}, method: "person", category: "general", price: 0 };
     const tickets = [...plan.tickets];
     tickets.splice(index + 1, 0, ticket);
     changePlan({ ...plan, tickets });
@@ -179,6 +190,8 @@ export function DynamicPricingEditor({
                   ticket.method !== "supplement" &&
                   !ticket.restricted &&
                   ticket.price > 0;
+                const category = ticketCategory(ticket);
+                const allowAgeLimits = supportsAgeLimits(ticket);
                 const patch = (change: Partial<PricingTicket>) =>
                   editTicket(ticket.id, change);
                 return (
@@ -317,10 +330,19 @@ export function DynamicPricingEditor({
                         <select
                           className={selectClass}
                           value={ticket.method}
-                          onChange={(event) =>
+                          onChange={(event) => {
+                            const nextMethod = event.target
+                              .value as PricingTicket["method"];
                             patch({
-                              method: event.target
-                                .value as PricingTicket["method"],
+                              method: nextMethod,
+                              ...(nextMethod === "supplement"
+                                ? {
+                                    category: undefined,
+                                    restricted: undefined,
+                                    minAge: undefined,
+                                    maxAge: undefined,
+                                  }
+                                : {}),
                               minParticipants: undefined,
                               maxParticipants: undefined,
                               minQuantity: undefined,
@@ -331,8 +353,8 @@ export function DynamicPricingEditor({
                               requiredBase: undefined,
                               exclusiveGroup: undefined,
                               seatsPerTraveler: undefined,
-                            })
-                          }
+                            });
+                          }}
                         >
                           {ticketMethods.map((method) => (
                             <option key={method} value={method}>
@@ -372,6 +394,36 @@ export function DynamicPricingEditor({
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">
                         {ticket.method !== "supplement" && (
                           <>
+                            <label className="grid gap-1 text-sm sm:col-span-2">
+                              Ticket category
+                              <select
+                                className={selectClass}
+                                value={category}
+                                onChange={(event) => {
+                                  const nextCategory = event.target
+                                    .value as TicketCategory;
+                                  if (nextCategory === "general") {
+                                    patch({
+                                      category: "general",
+                                      restricted: false,
+                                      minAge: undefined,
+                                      maxAge: undefined,
+                                    });
+                                  } else {
+                                    patch({
+                                      category: nextCategory,
+                                      restricted: ticket.restricted ?? true,
+                                    });
+                                  }
+                                }}
+                              >
+                                {ticketCategories.map((option) => (
+                                  <option key={option} value={option}>
+                                    {categories[option]}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
                             <label className="flex items-center gap-2 text-sm sm:col-span-2">
                               <input
                                 type="checkbox"
@@ -382,6 +434,50 @@ export function DynamicPricingEditor({
                               />
                               Restricted fare (e.g. child, infant or concession)
                             </label>
+                            {category === "general" && needsAge(ticket) && (
+                              <div className="flex items-center justify-between gap-2 rounded border bg-background px-3 py-2 text-xs text-muted-foreground sm:col-span-2">
+                                <span>
+                                  Legacy age limit configured (
+                                  {formatTicketAgeRange(
+                                    ticket.minAge,
+                                    ticket.maxAge,
+                                    "en",
+                                  )}
+                                  ).
+                                </span>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    patch({
+                                      minAge: undefined,
+                                      maxAge: undefined,
+                                    })
+                                  }
+                                >
+                                  Clear
+                                </Button>
+                              </div>
+                            )}
+                            {allowAgeLimits && (
+                              <>
+                                <NumberField
+                                  label="Minimum age"
+                                  min={0}
+                                  max={120}
+                                  value={ticket.minAge}
+                                  onChange={(minAge) => patch({ minAge })}
+                                />
+                                <NumberField
+                                  label="Maximum age"
+                                  min={0}
+                                  max={120}
+                                  value={ticket.maxAge}
+                                  onChange={(maxAge) => patch({ maxAge })}
+                                />
+                              </>
+                            )}
                             <NumberField
                               label="Minimum participants"
                               value={ticket.minParticipants}
@@ -421,20 +517,6 @@ export function DynamicPricingEditor({
                             />
                           </>
                         )}
-                        <NumberField
-                          label="Minimum age"
-                          min={0}
-                          max={120}
-                          value={ticket.minAge}
-                          onChange={(minAge) => patch({ minAge })}
-                        />
-                        <NumberField
-                          label="Maximum age"
-                          min={0}
-                          max={120}
-                          value={ticket.maxAge}
-                          onChange={(maxAge) => patch({ maxAge })}
-                        />
                         {ticket.method === "unit" && (
                           <NumberField
                             label="Travelers per unit"

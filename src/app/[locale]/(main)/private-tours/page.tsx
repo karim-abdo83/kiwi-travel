@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { privateTourIndexLocales } from "@/lib/seo/private-tour-eligibility";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -33,20 +34,58 @@ export default async function PrivateToursPage() {
   const tours = await api.trip.listPrivateTours({ locale, featured: false });
   const countries = groupTours(tours, "countryId");
   return (
-    <main className="container mx-auto space-y-5 px-4 py-12">
-      <h1 className="text-3xl font-bold">{labels.privateTours}</h1>
-      {!tours.length && <p>{labels.empty}</p>}
-      {Array.from(countries, ([country, countryTours]) => (
-        <details key={country} className="space-y-3 rounded-lg border p-4">
-          <summary className="cursor-pointer text-xl font-semibold">{countryTours[0]?.countryName}</summary>
-          {Array.from(groupTours(countryTours, "cityId"), ([city, cityTours]) => (
-            <details key={city} className="space-y-3 rounded-lg border p-4">
-              <summary className="cursor-pointer font-semibold">{cityTours[0]?.city}</summary>
-              <PrivateTourCards tours={cityTours} locale={locale} />
-            </details>
-          ))}
-        </details>
-      ))}
+    <main
+      data-private-tours-page
+      className="mx-auto w-full max-w-[1440px] px-4 pb-14 pt-24 sm:px-6 sm:pb-16 sm:pt-28 lg:px-8"
+    >
+      <div className="mx-auto max-w-6xl space-y-6">
+        <header className="border-b pb-5">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+            {labels.privateTours}
+          </h1>
+        </header>
+        {!tours.length ? (
+          <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground shadow-sm">
+            {labels.empty}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {Array.from(countries, ([country, countryTours]) => (
+              <details
+                key={country}
+                className="group rounded-xl border bg-card shadow-sm transition-colors open:border-primary/30"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-lg font-semibold text-foreground transition-colors hover:bg-muted/40 sm:px-6 sm:py-5 sm:text-xl [&::-webkit-details-marker]:hidden">
+                  <span>{countryTours[0]?.countryName}</span>
+                  <ChevronDown
+                    className="h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <div className="space-y-4 border-t px-4 py-4 sm:px-6 sm:py-5">
+                  {Array.from(groupTours(countryTours, "cityId"), ([city, cityTours]) => (
+                    <details
+                      key={city}
+                      className="group/city rounded-lg border bg-background"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3.5 text-base font-semibold text-foreground transition-colors hover:bg-muted/40 sm:px-5 [&::-webkit-details-marker]:hidden">
+                        <span>{cityTours[0]?.city}</span>
+                        <ChevronDown
+                          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open/city:rotate-180"
+                          aria-hidden="true"
+                        />
+                      </summary>
+                      <div className="border-t p-4 sm:p-5">
+                        <PrivateTourCards tours={cityTours} locale={locale} />
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </details>
+            ))}
+          </div>
+        )}
+      </div>
     </main>
   );
 }
